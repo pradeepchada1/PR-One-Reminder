@@ -618,12 +618,12 @@ fun OneReminderApp(database: ReminderDatabase) {
     val hasReturn = returnAt > 0L
     val companions = plan?.optString("companions", "").orEmpty()
     val dayCount = plan?.optJSONArray("days")?.length() ?: 0
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(22.dp), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(reminder.title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text(destination, color = Muted, fontSize = 13.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) { Text("⌖", color = Blue, fontSize = 15.sp); Text(destination, color = Muted, fontSize = 13.sp) }
                 }
                 Surface(color = Blue.copy(alpha = .10f), shape = RoundedCornerShape(50)) {
                     Text("TRIP", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -644,8 +644,8 @@ fun OneReminderApp(database: ReminderDatabase) {
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (hasReturn) "Return reminder set" else "Return reminder not set", color = if (hasReturn) Color(0xFF25845D) else Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = onComplete) { Text("Complete", color = Color(0xFF25845D)) }
-                TextButton(onClick = onDelete) { Text("Delete", color = Muted) }
+                TextButton(onClick = onOpen) { Text("Open trip", color = Blue, fontWeight = FontWeight.SemiBold) }
+                TextButton(onClick = onComplete) { Text("Complete", color = Color(0xFF25845D)) }; TextButton(onClick = onDelete) { Text("Delete", color = Muted) }
             }
             Button(onClick = onOpen, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp)) {
                 Text("Open trip plan")
@@ -655,16 +655,37 @@ fun OneReminderApp(database: ReminderDatabase) {
 }
 
 @Composable private fun ReminderRow(reminder: Reminder, onComplete: () -> Unit, onDelete: () -> Unit, onEdit: () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(reminder.title, color = Ink, fontWeight = FontWeight.SemiBold)
-                Text(SimpleDateFormat("EEE, d MMM • h:mm a", Locale.getDefault()).format(Date(reminder.scheduledAt)), color = Muted, fontSize = 12.sp)
-                Text(if (reminder.isAlarm) "Alarm • " + reminder.status else reminder.category + " • " + reminder.status, color = Blue, fontSize = 11.sp)
+    val time = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(reminder.scheduledAt))
+    val date = SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(reminder.scheduledAt))
+    val isDone = reminder.status == "Completed"
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(20.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(5.dp).height(100.dp).background(if (isDone) Color(0xFF35A879) else Blue))
+            Column(Modifier.weight(1f).padding(start = 13.dp, top = 13.dp, bottom = 13.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(reminder.title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(color = Blue.copy(alpha = .08f), shape = RoundedCornerShape(8.dp)) {
+                        Text(time, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(date, color = Muted, fontSize = 11.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = Canvas, shape = RoundedCornerShape(7.dp)) {
+                        Text(if (reminder.isAlarm) "ALARM" else reminder.entryType.uppercase(), Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(reminder.category + " • " + reminder.status, color = Muted, fontSize = 10.sp, maxLines = 1)
+                }
             }
-            IconButton(onClick = onEdit) { Icon(Icons.Default.Settings, "Edit", tint = Blue) }
-            IconButton(onClick = onComplete) { Icon(Icons.Default.CheckCircle, "Complete", tint = Color(0xFF2EAA78)) }
-            TextButton(onClick = onDelete) { Text("Delete", color = Muted) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(end = 8.dp)) {
+                IconButton(onClick = onEdit) { Icon(Icons.Default.Settings, "Edit schedule", tint = Blue) }
+                if (!isDone) IconButton(onClick = onComplete) { Icon(Icons.Default.CheckCircle, "Complete", tint = Color(0xFF2EAA78)) }
+                TextButton(onClick = onDelete, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) { Text("Delete", color = Muted, fontSize = 10.sp) }
+            }
         }
     }
 }
