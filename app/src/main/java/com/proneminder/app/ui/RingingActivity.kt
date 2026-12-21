@@ -9,6 +9,7 @@ import android.media.RingtoneManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.core.app.NotificationManagerCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,6 +65,6 @@ class RingingActivity : ComponentActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 31 && !manager.canScheduleExactAlarms()) manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
         else manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
     }
-    private fun finishRinging() { ringtone?.stop(); finish() }
+    private fun finishRinging() { ringtone?.stop(); NotificationManagerCompat.from(this).cancel(intent.getLongExtra("id", 0L).toInt()); finish() }
     override fun onDestroy() { ringtone?.stop(); super.onDestroy() }
 }
