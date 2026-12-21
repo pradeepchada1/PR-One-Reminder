@@ -1,4 +1,4 @@
-package com.proneminder.app
+package com.pronereminder.app
 
 import android.Manifest
 import android.os.Build
@@ -9,9 +9,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
-import com.proneminder.app.data.ReminderDatabase
-import com.proneminder.app.ui.OneReminderApp
-import com.proneminder.app.alarms.NotificationHelper
+import com.pronereminder.app.data.ReminderDatabase
+import com.pronereminder.app.ui.OneReminderApp
+import com.pronereminder.app.alarms.NotificationHelper
 
 class MainActivity : ComponentActivity() {
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
