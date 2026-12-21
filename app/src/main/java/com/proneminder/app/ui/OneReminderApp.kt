@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -62,6 +63,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     var quickPreview by remember { mutableStateOf<Reminder?>(null) }
     var editingReminder by remember { mutableStateOf<Reminder?>(null) }
     var showPlanHistory by remember { mutableStateOf(false) }
+    var searchText by remember { mutableStateOf("") }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             val array = JSONArray()
@@ -117,6 +119,9 @@ fun OneReminderApp(database: ReminderDatabase) {
                 Column(Modifier.weight(1f)) {
                     Text("One Reminder", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                     Text("Never miss what matters.", color = Muted, fontSize = 12.sp)
+                }
+                IconButton(onClick = { page = "Search" }) {
+                    Icon(Icons.Default.Search, contentDescription = "Search schedules", tint = Blue, modifier = Modifier.size(25.dp))
                 }
                 IconButton(onClick = { page = "Settings" }) {
                     Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Blue, modifier = Modifier.size(25.dp))
@@ -188,6 +193,34 @@ fun OneReminderApp(database: ReminderDatabase) {
                     else EmptyAgenda { showCreate = true }
                 } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(planItems, key = { it.id }) { item ->
+                        ReminderRow(item,
+                            onComplete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().setStatus(item.id, "Completed") } },
+                            onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } },
+                            onEdit = { editingReminder = item })
+                    }
+                }
+            } else if (page == "Search") {
+                Text("Search everything", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("Find reminders, tasks and past plans.", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = searchText,
+                    onValueChange = { searchText = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Search by title, category or notes") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp)
+                )
+                val matches = reminders.filter { item ->
+                    searchText.isBlank() ||
+                        item.title.contains(searchText, ignoreCase = true) ||
+                        item.category.contains(searchText, ignoreCase = true) ||
+                        item.notes.contains(searchText, ignoreCase = true)
+                }.sortedBy { it.scheduledAt }
+                Spacer(Modifier.height(12.dp))
+                if (matches.isEmpty()) Text("No matching schedules found.", color = Muted)
+                else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(matches, key = { it.id }) { item ->
                         ReminderRow(item,
                             onComplete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().setStatus(item.id, "Completed") } },
                             onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } },
