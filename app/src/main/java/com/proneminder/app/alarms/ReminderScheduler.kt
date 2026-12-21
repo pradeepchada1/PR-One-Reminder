@@ -1,11 +1,11 @@
-package com.proneminder.app.alarms
+package com.pronereminder.app.alarms
 
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import com.proneminder.app.data.Reminder
+import com.pronereminder.app.data.Reminder
 
 object ReminderScheduler {
     fun schedule(context: Context, reminder: Reminder) {
