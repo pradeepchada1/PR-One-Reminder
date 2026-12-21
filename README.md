@@ -37,7 +37,7 @@ Open the repository in Android Studio with JDK 17. Sync Gradle and run the `app`
 - Room schema v2 migration adds distinct Reminder/Task entry types and recurrence metadata without discarding existing local records
 - Dedicated Tasks screen and Completed & Missed history screen
 - One-time pending reminders are marked Overdue on app launch
-- Recurrence engine supports intervals, weekdays, selected weekdays, monthly/yearly date clamping, optional end timestamps and occurrence limits
+- Recurrence engine and schedule form support intervals, weekdays, selected weekdays, monthly/yearly date clamping, optional end dates and occurrence limits
 - JSON backup now preserves the new task and recurrence fields
 
 ## Remaining before a public release
