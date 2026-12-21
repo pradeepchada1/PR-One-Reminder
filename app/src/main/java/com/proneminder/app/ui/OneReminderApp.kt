@@ -14,8 +14,13 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Intent
+import android.speech.RecognizerIntent
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +53,10 @@ fun OneReminderApp(database: ReminderDatabase) {
     var showCreate by remember { mutableStateOf(false) }
     var quickText by remember { mutableStateOf("") }
     var quickPreview by remember { mutableStateOf<Reminder?>(null) }
+    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) quickText = spoken
+    }
     Scaffold(containerColor = Canvas, bottomBar = {
         NavigationBar(containerColor = Color.White) {
             listOf("Home", "Calendar", "Alarms", "Settings").forEach { item ->
@@ -77,7 +86,10 @@ fun OneReminderApp(database: ReminderDatabase) {
                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
                         Text("Smart Quick Add", color = Ink, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(6.dp))
-                        OutlinedTextField(value = quickText, onValueChange = { quickText = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("e.g. Tomorrow 9 AM bank visit") }, singleLine = true)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(value = quickText, onValueChange = { quickText = it }, modifier = Modifier.weight(1f), placeholder = { Text("e.g. Tomorrow 9 AM bank visit") }, singleLine = true)
+                            IconButton(onClick = { val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your schedule"); try { speechLauncher.launch(intent) } catch (_: Exception) { } }) { Icon(Icons.Default.Mic, "Speak schedule", tint = Blue) }
+                        }
                         Button(onClick = { quickPreview = QuickAddParser.parse(quickText) }, enabled = quickText.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Review schedule") }
                     }
                 }
