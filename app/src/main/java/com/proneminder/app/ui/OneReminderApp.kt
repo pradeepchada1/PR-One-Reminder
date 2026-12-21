@@ -785,36 +785,38 @@ fun OneReminderApp(database: ReminderDatabase) {
     val dateText = SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(selectedAt))
     val timeText = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(selectedAt))
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Create a schedule", color = Ink, fontWeight = FontWeight.Bold) }, text = {
-        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            OutlinedTextField(title, { title = it }, label = { Text(if (entryType == "Trip") "Trip name" else "What do you need to remember?") }, singleLine = true)
+        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            OutlinedTextField(value = title, onValueChange = { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (entryType == "Trip") "Trip name" else "What do you need to remember?") }, placeholder = { Text("Give it a clear, memorable title") }, singleLine = true, shape = RoundedCornerShape(14.dp))
             var typeExpanded by remember { mutableStateOf(false) }
             Box {
-                OutlinedButton(onClick = { typeExpanded = true }) { Text("Type: $entryType") }
+                OutlinedButton(onClick = { typeExpanded = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Schedule type     •     $entryType", modifier = Modifier.fillMaxWidth()) }
                 DropdownMenu(typeExpanded, { typeExpanded = false }) {
                     listOf("Reminder", "Task", "Trip").forEach { DropdownMenuItem(text = { Text(it) }, onClick = { entryType = it; if (it == "Trip") category = "Travel"; typeExpanded = false }) }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("DATE & TIME", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
                     val c = Calendar.getInstance().apply { timeInMillis = selectedAt }
                     DatePickerDialog(context, { _, y, m, d -> c.set(y,m,d); selectedAt = c.timeInMillis }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
-                }) { Text(dateText, fontSize = 11.sp) }
+                }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("▦  $dateText", fontSize = 11.sp, maxLines = 1) }
                 OutlinedButton(onClick = {
                     val c = Calendar.getInstance().apply { timeInMillis = selectedAt }
                     TimePickerDialog(context, { _, h, min -> c.set(Calendar.HOUR_OF_DAY,h); c.set(Calendar.MINUTE,min); selectedAt = c.timeInMillis }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), false).show()
-                }) { Text(timeText, fontSize = 11.sp) }
+                }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("◷  $timeText", fontSize = 11.sp) }
             }
-            Text("Category", color = Ink, fontWeight = FontWeight.Medium)
+            Text("CATEGORY", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             var categoryExpanded by remember { mutableStateOf(false) }
             Box {
-                OutlinedButton(onClick = { categoryExpanded = true }) { Text(category) }
+                OutlinedButton(onClick = { categoryExpanded = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text(category, modifier = Modifier.fillMaxWidth()) }
                 DropdownMenu(categoryExpanded, { categoryExpanded = false }) {
                     listOf("Personal","Work","Family","Health","Finance","Travel").forEach { DropdownMenuItem(text = { Text(it) }, onClick = { category = it; categoryExpanded = false }) }
                 }
             }
             var repeatExpanded by remember { mutableStateOf(false) }
             Box {
-                OutlinedButton(onClick = { repeatExpanded = true }) { Text("Repeat: $repeat") }
+                Text("REPEAT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Repeat schedule     •     $repeat", modifier = Modifier.fillMaxWidth()) }
                 DropdownMenu(repeatExpanded, { repeatExpanded = false }) {
                     listOf("Never","Daily","Weekdays","Weekly","Selected weekdays","Monthly","Yearly","Custom").forEach { DropdownMenuItem(text = { Text(it) }, onClick = { repeat = it; repeatExpanded = false }) }
                 }
@@ -866,12 +868,15 @@ fun OneReminderApp(database: ReminderDatabase) {
             }
             var leadExpanded by remember { mutableStateOf(false) }
             Box {
-                OutlinedButton(onClick = { leadExpanded = true }) { Text("Alert: " + when(lead) { 0 -> "At time"; 5 -> "5 min before"; 10 -> "10 min before"; 30 -> "30 min before"; 60 -> "1 hour before"; 1440 -> "1 day before"; else -> "At time" }) }
+                Text("NOTIFICATION", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            OutlinedButton(onClick = { leadExpanded = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Remind me     •     " + when(lead) { 0 -> "At time"; 5 -> "5 min before"; 10 -> "10 min before"; 30 -> "30 min before"; 60 -> "1 hour before"; 1440 -> "1 day before"; else -> "At time" }) }
                 DropdownMenu(leadExpanded, { leadExpanded = false }) {
                     listOf(0,5,10,30,60,1440).forEach { n -> DropdownMenuItem(text = { Text(if(n==0) "At scheduled time" else if(n==1440) "1 day before" else if(n==60) "1 hour before" else "$n minutes before") }, onClick = { lead = n; leadExpanded = false }) }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(alarm, { alarm = it }); Text("Use ringing alarm") }
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF6FAFF)), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(alarm, { alarm = it }); Column { Text("Ringing alarm", color = Ink, fontWeight = FontWeight.SemiBold); Text("Use a full alarm instead of a quiet reminder", color = Muted, fontSize = 10.sp) } }
             if (alarm) {
                 OutlinedButton(onClick = { soundPicker.launch(arrayOf("audio/*")) }) {
                     Text(if (alarmSoundUri.isBlank()) "Choose alarm sound" else "Custom sound selected")
@@ -883,7 +888,10 @@ fun OneReminderApp(database: ReminderDatabase) {
                 Text("Alarm volume " + (alarmVolume * 100).toInt() + "%", color = Ink)
                 Slider(value = alarmVolume, onValueChange = { alarmVolume = it }, valueRange = 0.1f..1f)
             }
-            OutlinedTextField(notes, { notes = it }, label = { Text(if (entryType == "Trip") "Destination, itinerary & packing checklist" else "Notes (optional)") }, placeholder = { if (entryType == "Trip") Text("Destination: ...\nItinerary: ...\nPacking: ...") }, minLines = if (entryType == "Trip") 4 else 2)
+                }
+            }
+            Text("EXTRA DETAILS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            OutlinedTextField(value = notes, onValueChange = { notes = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (entryType == "Trip") "Destination, itinerary & packing checklist" else "Notes (optional)") }, placeholder = { if (entryType == "Trip") Text("Destination: ...\nItinerary: ...\nPacking: ...") else Text("Add helpful details (optional)") }, minLines = if (entryType == "Trip") 4 else 2, shape = RoundedCornerShape(14.dp))
         }
     }, confirmButton = { TextButton(enabled = title.isNotBlank(), onClick = { onSave(Reminder(title = title.trim(), scheduledAt = selectedAt, category = category, repeatRule = repeat, leadMinutes = lead, isAlarm = alarm, notes = notes, entryType = entryType, repeatInterval = repeatIntervalText.toIntOrNull()?.coerceIn(1, 365) ?: 1, repeatWeekdays = selectedWeekdays.sorted().joinToString(","), repeatUntil = if (repeatUntilEnabled) repeatUntil else null, repeatCount = repeatCountText.toIntOrNull()?.coerceIn(1, 9999), alarmSoundUri = alarmSoundUri, alarmVibration = alarmVibration, alarmVolume = alarmVolume)) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
