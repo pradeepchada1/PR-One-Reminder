@@ -63,6 +63,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     var quickPreview by remember { mutableStateOf<Reminder?>(null) }
     var editingReminder by remember { mutableStateOf<Reminder?>(null) }
     var showPlanHistory by remember { mutableStateOf(false) }
+    var showPlanTrips by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
@@ -182,14 +183,19 @@ fun OneReminderApp(database: ReminderDatabase) {
                 Text("Keep your tasks and completed plans organised.", color = Muted, fontSize = 12.sp)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !showPlanHistory, onClick = { showPlanHistory = false }, label = { Text("Tasks") })
-                    FilterChip(selected = showPlanHistory, onClick = { showPlanHistory = true }, label = { Text("History") })
+                    FilterChip(selected = !showPlanHistory && !showPlanTrips, onClick = { showPlanHistory = false; showPlanTrips = false }, label = { Text("Tasks") })
+                    FilterChip(selected = showPlanTrips, onClick = { showPlanTrips = true; showPlanHistory = false }, label = { Text("Trips") })
+                    FilterChip(selected = showPlanHistory, onClick = { showPlanHistory = true; showPlanTrips = false }, label = { Text("History") })
                 }
-                val planItems = if (showPlanHistory) reminders.filter { it.status == "Completed" || it.status == "Overdue" }.sortedByDescending { it.scheduledAt }
-                    else reminders.filter { it.entryType == "Task" && it.status == "Pending" }.sortedBy { it.scheduledAt }
+                val planItems = when {
+                    showPlanHistory -> reminders.filter { it.status == "Completed" || it.status == "Overdue" }.sortedByDescending { it.scheduledAt }
+                    showPlanTrips -> reminders.filter { it.entryType == "Trip" && it.status != "Cancelled" }.sortedBy { it.scheduledAt }
+                    else -> reminders.filter { it.entryType == "Task" && it.status == "Pending" }.sortedBy { it.scheduledAt }
+                }
                 Spacer(Modifier.height(8.dp))
                 if (planItems.isEmpty()) {
                     if (showPlanHistory) Text("Completed and missed items will appear here.", color = Muted)
+                    else if (showPlanTrips) Text("Your planned journeys will appear here. Add a trip with its destination, itinerary and packing checklist.", color = Muted)
                     else EmptyAgenda { showCreate = true }
                 } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(planItems, key = { it.id }) { item ->
@@ -346,12 +352,12 @@ fun OneReminderApp(database: ReminderDatabase) {
     val timeText = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(selectedAt))
     AlertDialog(onDismissRequest = onDismiss, title = { Text("New schedule") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            OutlinedTextField(title, { title = it }, label = { Text("What do you need to remember?") }, singleLine = true)
+            OutlinedTextField(title, { title = it }, label = { Text(if (entryType == "Trip") "Trip name" else "What do you need to remember?") }, singleLine = true)
             var typeExpanded by remember { mutableStateOf(false) }
             Box {
                 OutlinedButton(onClick = { typeExpanded = true }) { Text("Type: $entryType") }
                 DropdownMenu(typeExpanded, { typeExpanded = false }) {
-                    listOf("Reminder", "Task").forEach { DropdownMenuItem(text = { Text(it) }, onClick = { entryType = it; typeExpanded = false }) }
+                    listOf("Reminder", "Task", "Trip").forEach { DropdownMenuItem(text = { Text(it) }, onClick = { entryType = it; if (it == "Trip") category = "Travel"; typeExpanded = false }) }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -443,7 +449,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                 Text("Alarm volume " + (alarmVolume * 100).toInt() + "%", color = Ink)
                 Slider(value = alarmVolume, onValueChange = { alarmVolume = it }, valueRange = 0.1f..1f)
             }
-            OutlinedTextField(notes, { notes = it }, label = { Text("Notes (optional)") }, minLines = 2)
+            OutlinedTextField(notes, { notes = it }, label = { Text(if (entryType == "Trip") "Destination, itinerary & packing checklist" else "Notes (optional)") }, placeholder = { if (entryType == "Trip") Text("Destination: ...\nItinerary: ...\nPacking: ...") }, minLines = if (entryType == "Trip") 4 else 2)
         }
     }, confirmButton = { TextButton(enabled = title.isNotBlank(), onClick = { onSave(Reminder(title = title.trim(), scheduledAt = selectedAt, category = category, repeatRule = repeat, leadMinutes = lead, isAlarm = alarm, notes = notes, entryType = entryType, repeatInterval = repeatIntervalText.toIntOrNull()?.coerceIn(1, 365) ?: 1, repeatWeekdays = selectedWeekdays.sorted().joinToString(","), repeatUntil = if (repeatUntilEnabled) repeatUntil else null, repeatCount = repeatCountText.toIntOrNull()?.coerceIn(1, 9999), alarmSoundUri = alarmSoundUri, alarmVibration = alarmVibration, alarmVolume = alarmVolume)) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
