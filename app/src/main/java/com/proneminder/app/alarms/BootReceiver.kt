@@ -1,9 +1,9 @@
-package com.proneminder.app.alarms
+package com.pronereminder.app.alarms
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.proneminder.app.data.ReminderDatabase
+import com.pronereminder.app.data.ReminderDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
