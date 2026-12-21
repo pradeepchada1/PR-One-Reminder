@@ -17,7 +17,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra("title") ?: "Your reminder"
         val isAlarm = intent.getBooleanExtra("alarm", false)
         val destination = if (isAlarm) Intent(context, RingingActivity::class.java) else Intent(context, MainActivity::class.java)
-        destination.putExtra("id", id).putExtra("title", title)
+        destination.putExtra("id", id).putExtra("title", title).putExtra("soundUri", intent.getStringExtra("soundUri")).putExtra("vibration", intent.getBooleanExtra("vibration", true)).putExtra("volume", intent.getFloatExtra("volume", 1.0f))
         val open = PendingIntent.getActivity(context, id.toInt(), destination, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, NotificationHelper.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_one_reminder)
