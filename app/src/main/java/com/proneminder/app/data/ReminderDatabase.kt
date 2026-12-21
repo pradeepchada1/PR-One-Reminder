@@ -1,4 +1,4 @@
-package com.proneminder.app.data
+package com.pronereminder.app.data
 
 import android.content.Context
 import androidx.room.Database
