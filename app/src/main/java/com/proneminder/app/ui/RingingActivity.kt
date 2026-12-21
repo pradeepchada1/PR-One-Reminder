@@ -32,7 +32,18 @@ class RingingActivity : ComponentActivity() {
     private var ringtone: Ringtone? = null
     private val ioScope = CoroutineScope(Dispatchers.IO)
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == ACTION_STOP_RINGING) stopRinging(intent.getLongExtra("id", -1L))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (intent.action == ACTION_STOP_RINGING) {
+            stopRinging(intent.getLongExtra("id", -1L))
+            return
+        }
         super.onCreate(savedInstanceState)
         val title = intent.getStringExtra("title") ?: "One Reminder"
         val id = intent.getLongExtra("id", -1L)
@@ -94,7 +105,7 @@ class RingingActivity : ComponentActivity() {
             val reminder = dao.getById(id)
             if (reminder != null) {
                 val snoozed = reminder.copy(
-                    scheduledAt = System.currentTimeMillis() + minutes * 60_000L,
+                    scheduledAt = System.currentTimeMillis() + minutes * 60_000L + reminder.leadMinutes * 60_000L,
                     status = "Pending"
                 )
                 dao.update(snoozed)
@@ -112,11 +123,17 @@ class RingingActivity : ComponentActivity() {
         }
     }
 
-    private fun finishRinging(id: Long) {
+    private fun finishRinging(id: Long) = stopRinging(id)
+
+    private fun stopRinging(id: Long) {
         ringtone?.stop()
         (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).cancel()
-        NotificationManagerCompat.from(this).cancel(id.toInt())
+        if (id >= 0L) NotificationManagerCompat.from(this).cancel(id.toInt())
         finish()
+    }
+
+    companion object {
+        const val ACTION_STOP_RINGING = "com.pronereminder.app.action.STOP_RINGING"
     }
 
     override fun onDestroy() {
