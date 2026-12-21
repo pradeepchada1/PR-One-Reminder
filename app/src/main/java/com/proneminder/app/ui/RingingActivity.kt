@@ -1,4 +1,4 @@
-package com.proneminder.app.ui
+package com.pronereminder.app.ui
 
 import android.app.AlarmManager
 import android.app.PendingIntent
