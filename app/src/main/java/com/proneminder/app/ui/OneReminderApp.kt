@@ -62,6 +62,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     var quickText by remember { mutableStateOf("") }
     var quickPreview by remember { mutableStateOf<Reminder?>(null) }
     var editingReminder by remember { mutableStateOf<Reminder?>(null) }
+    var tripPlannerReminder by remember { mutableStateOf<Reminder?>(null) }
     var showPlanHistory by remember { mutableStateOf(false) }
     var showPlanTrips by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
@@ -202,7 +203,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                         ReminderRow(item,
                             onComplete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().setStatus(item.id, "Completed") } },
                             onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } },
-                            onEdit = { editingReminder = item })
+                            onEdit = { if (showPlanTrips) tripPlannerReminder = item else editingReminder = item })
                     }
                 }
             } else if (page == "Search") {
@@ -251,6 +252,40 @@ fun OneReminderApp(database: ReminderDatabase) {
         }
     }
     if (quickPreview != null) AlertDialog(onDismissRequest = { quickPreview = null }, title = { Text("Review your schedule") }, text = { Column { Text(quickPreview!!.title, fontWeight = FontWeight.SemiBold); Text(SimpleDateFormat("EEE, d MMM yyyy • h:mm a", Locale.getDefault()).format(Date(quickPreview!!.scheduledAt)), color = Muted) } }, confirmButton = { TextButton(onClick = { val item = quickPreview!!; scope.launch { val id = database.reminderDao().insert(item); ReminderScheduler.schedule(context, item.copy(id = id)) }; quickText = ""; quickPreview = null }) { Text("Save reminder") } }, dismissButton = { TextButton(onClick = { quickPreview = null }) { Text("Edit") } })
+    if (tripPlannerReminder != null) TripPlannerDialog(
+        reminder = tripPlannerReminder!!,
+        onDismiss = { tripPlannerReminder = null },
+        onSave = { updatedTrip, returnAt ->
+            scope.launch {
+                database.reminderDao().update(updatedTrip)
+                val returnMarker = "ONE_REMINDER_RETURN_FOR:" + updatedTrip.id
+                val existingReturn = reminders.firstOrNull { it.notes == returnMarker }
+                if (returnAt != null) {
+                    val returnReminder = Reminder(
+                        id = existingReturn?.id ?: 0,
+                        title = "Return journey • " + updatedTrip.title,
+                        scheduledAt = returnAt,
+                        category = "Travel",
+                        leadMinutes = 0,
+                        notes = returnMarker,
+                        entryType = "Reminder"
+                    )
+                    if (existingReturn == null) {
+                        val newId = database.reminderDao().insert(returnReminder)
+                        ReminderScheduler.schedule(context, returnReminder.copy(id = newId))
+                    } else {
+                        ReminderScheduler.cancel(context, existingReturn.id)
+                        database.reminderDao().update(returnReminder)
+                        ReminderScheduler.schedule(context, returnReminder)
+                    }
+                } else if (existingReturn != null) {
+                    ReminderScheduler.cancel(context, existingReturn.id)
+                    database.reminderDao().delete(existingReturn.id)
+                }
+            }
+            tripPlannerReminder = null
+        }
+    )
     if (editingReminder != null) EditReminderDialog(editingReminder!!, onDismiss = { editingReminder = null }, onSave = { updated ->
         scope.launch {
             ReminderScheduler.cancel(context, updated.id)
@@ -266,6 +301,86 @@ fun OneReminderApp(database: ReminderDatabase) {
         }
         showCreate = false
     })
+}
+
+@Composable private fun TripPlannerDialog(
+    reminder: Reminder,
+    onDismiss: () -> Unit,
+    onSave: (Reminder, Long?) -> Unit
+) {
+    val context = LocalContext.current
+    val stored = remember(reminder.id) {
+        try { JSONObject(reminder.notes).takeIf { it.optInt("tripPlanVersion") == 1 } } catch (_: Exception) { null }
+    }
+    var destination by remember(reminder.id) { mutableStateOf(stored?.optString("destination", "") ?: "") }
+    var itinerary by remember(reminder.id) { mutableStateOf(stored?.optString("itinerary", "") ?: reminder.notes) }
+    val checklist = remember(reminder.id) {
+        mutableStateListOf<Pair<String, Boolean>>().apply {
+            val array = stored?.optJSONArray("checklist")
+            if (array != null) for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                add(item.optString("label") to item.optBoolean("done", false))
+            }
+        }
+    }
+    var newItem by remember(reminder.id) { mutableStateOf("") }
+    var returnEnabled by remember(reminder.id) { mutableStateOf(stored?.optLong("returnAt", 0L)?.let { it > 0 } ?: false) }
+    var returnAt by remember(reminder.id) { mutableLongStateOf(stored?.optLong("returnAt", 0L)?.takeIf { it > 0 } ?: (reminder.scheduledAt + 24L * 60 * 60 * 1000)) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Trip planner") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(reminder.title, color = Blue, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(destination, { destination = it }, label = { Text("Destination") }, singleLine = true)
+                OutlinedTextField(itinerary, { itinerary = it }, label = { Text("Itinerary / places to visit") }, minLines = 3)
+                Text("Travel checklist", color = Ink, fontWeight = FontWeight.SemiBold)
+                checklist.forEachIndexed { index, entry ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = entry.second, onCheckedChange = { checked -> checklist[index] = entry.first to checked })
+                        Text(entry.first, modifier = Modifier.weight(1f), color = if (entry.second) Muted else Ink)
+                        TextButton(onClick = { checklist.removeAt(index) }) { Text("Remove") }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(newItem, { newItem = it }, modifier = Modifier.weight(1f), label = { Text("Add packing item") }, singleLine = true)
+                    TextButton(onClick = { if (newItem.isNotBlank()) { checklist.add(newItem.trim() to false); newItem = "" } }) { Text("Add") }
+                }
+                Divider()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(returnEnabled, { returnEnabled = it })
+                    Text("Create return-journey reminder")
+                }
+                if (returnEnabled) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            val cal = Calendar.getInstance().apply { timeInMillis = returnAt }
+                            DatePickerDialog(context, { _, y, m, d -> cal.set(y, m, d); returnAt = cal.timeInMillis }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
+                        }) { Text(SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(returnAt))) }
+                        OutlinedButton(onClick = {
+                            val cal = Calendar.getInstance().apply { timeInMillis = returnAt }
+                            TimePickerDialog(context, { _, h, min -> cal.set(Calendar.HOUR_OF_DAY, h); cal.set(Calendar.MINUTE, min); returnAt = cal.timeInMillis }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), false).show()
+                        }) { Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(returnAt))) }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val array = JSONArray()
+                checklist.forEach { (label, done) -> array.put(JSONObject().put("label", label).put("done", done)) }
+                val notes = JSONObject()
+                    .put("tripPlanVersion", 1)
+                    .put("destination", destination)
+                    .put("itinerary", itinerary)
+                    .put("checklist", array)
+                    .put("returnAt", if (returnEnabled) returnAt else 0L)
+                    .toString()
+                onSave(reminder.copy(notes = notes), if (returnEnabled) returnAt else null)
+            }) { Text("Save trip") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 @Composable private fun EditReminderDialog(reminder: Reminder, onDismiss: () -> Unit, onSave: (Reminder) -> Unit) {
