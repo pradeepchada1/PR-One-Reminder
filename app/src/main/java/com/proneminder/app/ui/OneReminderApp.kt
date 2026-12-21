@@ -223,8 +223,17 @@ fun OneReminderApp(database: ReminderDatabase) {
                     onComplete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); if (item.repeatRule == "Never") database.reminderDao().setStatus(item.id, "Completed") else { val next = nextRepeatTime(item); if (next == null) database.reminderDao().setStatus(item.id, "Completed") else { val updated = item.copy(scheduledAt = next, status = "Pending", completedOccurrences = item.completedOccurrences + 1); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } } } },
                     onDelete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }, onEdit = { reminder -> editingReminder = reminder })
             } else if (page == "My Plans") {
-                Text("My Plans", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text("Keep your tasks and completed plans organised.", color = Muted, fontSize = 12.sp)
+                Text("Your plans", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("Everything you are working towards, in one place.", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(14.dp))
+                val taskCount = reminders.count { it.entryType == "Task" && it.status == "Pending" }
+                val tripCount = reminders.count { it.entryType == "Trip" && it.status != "Cancelled" && it.status != "Completed" }
+                val historyCount = reminders.count { it.status == "Completed" || it.status == "Overdue" }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PlanOverviewTile("Tasks", taskCount.toString(), Modifier.weight(1f), !showPlanHistory && !showPlanTrips) { showPlanHistory = false; showPlanTrips = false }
+                    PlanOverviewTile("Trips", tripCount.toString(), Modifier.weight(1f), showPlanTrips) { showPlanTrips = true; showPlanHistory = false }
+                    PlanOverviewTile("History", historyCount.toString(), Modifier.weight(1f), showPlanHistory) { showPlanHistory = true; showPlanTrips = false }
+                }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = !showPlanHistory && !showPlanTrips, onClick = { showPlanHistory = false; showPlanTrips = false }, label = { Text("Tasks") })
@@ -288,18 +297,34 @@ fun OneReminderApp(database: ReminderDatabase) {
                 }
             } else if (page == "Settings") {
                 SettingsPage(onExport = { exportLauncher.launch("one-reminder-backup.json") }, onImport = { importLauncher.launch(arrayOf("application/json")) })
-            } else {
-                Text(page, color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(12.dp))
-                val filtered = when(page) { "Alarms" -> reminders.filter { it.isAlarm }; else -> reminders }
-                if (filtered.isEmpty()) EmptyAgenda { showCreate = true } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(filtered, key = { it.id }) { item -> ReminderRow(item, onComplete = { scope.launch {
-                        ReminderScheduler.cancel(context, item.id)
-                        if (item.repeatRule == "Never") database.reminderDao().setStatus(item.id, "Completed")
-                        else { val next = nextRepeatTime(item); if (next == null) database.reminderDao().setStatus(item.id, "Completed") else { val updated = item.copy(scheduledAt = next, status = "Pending", completedOccurrences = item.completedOccurrences + 1); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } }
-                    } }, onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }, onEdit = { editingReminder = item }) }
+            } else if (page == "Alarms") {
+                val alarms = reminders.filter { it.isAlarm }.sortedBy { it.scheduledAt }
+                Text("Alarms", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("Wake up on time and keep your day on track.", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(14.dp))
+                Card(colors = CardDefaults.cardColors(containerColor = Blue), shape = RoundedCornerShape(22.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Your alarms", color = Color.White.copy(alpha = .82f), fontSize = 12.sp)
+                            Text("${alarms.count { it.status == "Pending" }} active", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Icon(Icons.Default.Notifications, null, tint = Color.White, modifier = Modifier.size(32.dp))
+                    }
                 }
-                if (page == "Settings") Text("Your reminders stay on this device. Use Android Settings to manage notification and exact-alarm permissions.", color = Muted)
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("All alarms", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { showCreate = true }) { Icon(Icons.Default.Add, null); Text("New alarm") }
+                }
+                if (alarms.isEmpty()) EmptyAgenda { showCreate = true }
+                else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(alarms, key = { it.id }) { item ->
+                        ReminderRow(item,
+                            onComplete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().setStatus(item.id, "Completed") } },
+                            onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } },
+                            onEdit = { editingReminder = item })
+                    }
+                }
             }
         }
     }
@@ -526,6 +551,16 @@ fun OneReminderApp(database: ReminderDatabase) {
     )
 }
 
+
+
+@Composable private fun PlanOverviewTile(title: String, count: String, modifier: Modifier = Modifier, selected: Boolean, onClick: () -> Unit) {
+    Card(modifier.clickable(onClick = onClick), colors = CardDefaults.cardColors(containerColor = if (selected) Blue.copy(alpha = .10f) else Color.White), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+            Text(count, color = if (selected) Blue else Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
 
 @Composable private fun DashboardMetric(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(modifier, color = Color.White.copy(alpha = .16f), shape = RoundedCornerShape(14.dp)) {
