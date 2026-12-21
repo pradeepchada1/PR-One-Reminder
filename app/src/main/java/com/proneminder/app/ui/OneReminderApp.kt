@@ -63,7 +63,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             val array = JSONArray()
-            reminders.forEach { item -> array.put(JSONObject().put("title", item.title).put("scheduledAt", item.scheduledAt).put("category", item.category).put("repeatRule", item.repeatRule).put("leadMinutes", item.leadMinutes).put("isAlarm", item.isAlarm).put("notes", item.notes).put("status", item.status).put("createdAt", item.createdAt)) }
+            reminders.forEach { item -> array.put(JSONObject().put("title", item.title).put("scheduledAt", item.scheduledAt).put("category", item.category).put("repeatRule", item.repeatRule).put("leadMinutes", item.leadMinutes).put("isAlarm", item.isAlarm).put("notes", item.notes).put("status", item.status).put("createdAt", item.createdAt).put("entryType", item.entryType).put("repeatInterval", item.repeatInterval).put("repeatWeekdays", item.repeatWeekdays).put("repeatUntil", item.repeatUntil ?: JSONObject.NULL).put("repeatCount", item.repeatCount ?: JSONObject.NULL).put("completedOccurrences", item.completedOccurrences)) }
             val backup = JSONObject().put("app", "One Reminder").put("schemaVersion", 1).put("reminders", array)
             try { context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(backup.toString(2)) } } catch (_: Exception) { }
         }
@@ -75,7 +75,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                 val array = JSONObject(raw).getJSONArray("reminders")
                 for (i in 0 until array.length()) {
                     val item = array.getJSONObject(i)
-                    database.reminderDao().insert(Reminder(title = item.getString("title"), scheduledAt = item.getLong("scheduledAt"), category = item.optString("category", "Personal"), repeatRule = item.optString("repeatRule", "Never"), leadMinutes = item.optInt("leadMinutes", 0), isAlarm = item.optBoolean("isAlarm", false), notes = item.optString("notes", ""), status = item.optString("status", "Pending"), createdAt = item.optLong("createdAt", System.currentTimeMillis())))
+                    database.reminderDao().insert(Reminder(title = item.getString("title"), scheduledAt = item.getLong("scheduledAt"), category = item.optString("category", "Personal"), repeatRule = item.optString("repeatRule", "Never"), leadMinutes = item.optInt("leadMinutes", 0), isAlarm = item.optBoolean("isAlarm", false), notes = item.optString("notes", ""), status = item.optString("status", "Pending"), createdAt = item.optLong("createdAt", System.currentTimeMillis()), entryType = item.optString("entryType", "Reminder"), repeatInterval = item.optInt("repeatInterval", 1), repeatWeekdays = item.optString("repeatWeekdays", ""), repeatUntil = if (item.isNull("repeatUntil")) null else item.optLong("repeatUntil"), repeatCount = if (item.isNull("repeatCount")) null else item.optInt("repeatCount"), completedOccurrences = item.optInt("completedOccurrences", 0)))
                 }
             } catch (_: Exception) { }
         }
@@ -145,14 +145,14 @@ fun OneReminderApp(database: ReminderDatabase) {
                         ReminderRow(reminder, onComplete = { scope.launch {
                             ReminderScheduler.cancel(context, reminder.id)
                             if (reminder.repeatRule == "Never") database.reminderDao().setStatus(reminder.id, "Completed")
-                            else { val next = nextRepeatTime(reminder); val updated = reminder.copy(scheduledAt = next, status = "Pending"); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) }
+                            else { val next = nextRepeatTime(reminder); if (next == null) database.reminderDao().setStatus(reminder.id, "Completed") else { val updated = reminder.copy(scheduledAt = next, status = "Pending", completedOccurrences = reminder.completedOccurrences + 1); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } }
                         } },
                             onDelete = { scope.launch { ReminderScheduler.cancel(context, reminder.id); database.reminderDao().delete(reminder.id) } })
                     }
                 }
             } else if (page == "Calendar") {
                 CalendarPage(reminders = reminders, onAdd = { showCreate = true },
-                    onComplete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); if (item.repeatRule == "Never") database.reminderDao().setStatus(item.id, "Completed") else { val updated = item.copy(scheduledAt = nextRepeatTime(item), status = "Pending"); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } } },
+                    onComplete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); if (item.repeatRule == "Never") database.reminderDao().setStatus(item.id, "Completed") else { val next = nextRepeatTime(item); if (next == null) database.reminderDao().setStatus(item.id, "Completed") else { val updated = item.copy(scheduledAt = next, status = "Pending", completedOccurrences = item.completedOccurrences + 1); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } } } },
                     onDelete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } })
             } else if (page == "Tasks") {
                 Text("Tasks", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -177,7 +177,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                     items(filtered, key = { it.id }) { item -> ReminderRow(item, onComplete = { scope.launch {
                         ReminderScheduler.cancel(context, item.id)
                         if (item.repeatRule == "Never") database.reminderDao().setStatus(item.id, "Completed")
-                        else { val next = nextRepeatTime(item); val updated = item.copy(scheduledAt = next, status = "Pending"); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) }
+                        else { val next = nextRepeatTime(item); if (next == null) database.reminderDao().setStatus(item.id, "Completed") else { val updated = item.copy(scheduledAt = next, status = "Pending", completedOccurrences = item.completedOccurrences + 1); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } }
                     } }, onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }) }
                 }
                 if (page == "Settings") Text("Your reminders stay on this device. Use Android Settings to manage notification and exact-alarm permissions.", color = Muted)
