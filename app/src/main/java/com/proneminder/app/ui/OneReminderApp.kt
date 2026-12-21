@@ -462,9 +462,25 @@ fun OneReminderApp(database: ReminderDatabase) {
                 modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                Text(reminder.title, color = Blue, fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(destination, { destination = it }, label = { Text("Destination") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Text("Travel dates", color = Ink, fontWeight = FontWeight.SemiBold)
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Blue.copy(alpha = .08f)),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("YOUR JOURNEY", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(reminder.title, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (destination.isBlank()) "Add a destination to get your trip organised."
+                            else "Your trip to $destination",
+                            color = Muted,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+                Text("1  ·  Destination & travellers", color = Ink, fontWeight = FontWeight.Bold)
+                OutlinedTextField(destination, { destination = it }, label = { Text("Where are you going?") }, placeholder = { Text("City, place or destination") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(companions, { companions = it }, label = { Text("Who is travelling? (optional)") }, placeholder = { Text("Names separated by commas") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("2  ·  Travel dates", color = Ink, fontWeight = FontWeight.Bold)
                 OutlinedButton(onClick = {
                     val cal = Calendar.getInstance().apply { timeInMillis = departureAt }
                     DatePickerDialog(context, { _, y, m, d ->
@@ -474,9 +490,8 @@ fun OneReminderApp(database: ReminderDatabase) {
                 }, modifier = Modifier.fillMaxWidth()) {
                     Text("Departure: " + SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(departureAt)))
                 }
-                OutlinedTextField(companions, { companions = it }, label = { Text("Travel companions (optional)") }, placeholder = { Text("Names separated by commas") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Divider()
-                Text("Day-by-day itinerary", color = Ink, fontWeight = FontWeight.SemiBold)
+                Text("3  ·  Day-by-day itinerary", color = Ink, fontWeight = FontWeight.Bold)
                 if (days.isEmpty()) Text("Add your first day and list the places or activities.", color = Muted, fontSize = 12.sp)
                 days.forEachIndexed { index, day ->
                     Card(colors = CardDefaults.cardColors(containerColor = Canvas), shape = RoundedCornerShape(14.dp)) {
@@ -506,7 +521,26 @@ fun OneReminderApp(database: ReminderDatabase) {
                     Text("+ Add itinerary day")
                 }
                 Divider()
-                Text("Travel checklist", color = Ink, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("4  ·  Packing checklist", color = Ink, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("${checklist.count { it.second }}/${checklist.size} packed", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+                if (checklist.isNotEmpty()) {
+                    LinearProgressIndicator(
+                        progress = { checklist.count { it.second }.toFloat() / checklist.size.toFloat() },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Blue,
+                        trackColor = Canvas
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        listOf("ID / documents", "Tickets / bookings", "Wallet", "Phone charger", "Clothes", "Personal essentials").forEach { item ->
+                            if (checklist.none { it.first.equals(item, ignoreCase = true) }) checklist.add(item to false)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("＋ Add essential packing items") }
                 checklist.forEachIndexed { index, entry ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = entry.second, onCheckedChange = { checked -> checklist[index] = entry.first to checked })
@@ -519,9 +553,10 @@ fun OneReminderApp(database: ReminderDatabase) {
                     TextButton(onClick = { if (newItem.isNotBlank()) { checklist.add(newItem.trim() to false); newItem = "" } }) { Text("Add") }
                 }
                 Divider()
+                Text("5  ·  Return reminder", color = Ink, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(returnEnabled, { returnEnabled = it })
-                    Text("Set return date & reminder")
+                    Text("Remind me when it's time to return")
                 }
                 if (returnEnabled) {
                     OutlinedButton(onClick = {
