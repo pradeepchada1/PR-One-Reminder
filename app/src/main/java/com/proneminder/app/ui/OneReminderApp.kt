@@ -149,7 +149,9 @@ fun OneReminderApp(database: ReminderDatabase) {
                     }
                 }
             } else if (page == "Calendar") {
-                CalendarPage(reminders = reminders, onAdd = { showCreate = true })
+                CalendarPage(reminders = reminders, onAdd = { showCreate = true },
+                    onComplete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); if (item.repeatRule == "Never") database.reminderDao().setStatus(item.id, "Completed") else { val updated = item.copy(scheduledAt = nextRepeatTime(item), status = "Pending"); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } } },
+                    onDelete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } })
             } else if (page == "Settings") {
                 SettingsPage(onExport = { exportLauncher.launch("one-reminder-backup.json") }, onImport = { importLauncher.launch(arrayOf("application/json")) })
             } else {
@@ -277,7 +279,7 @@ private fun nextRepeatTime(reminder: Reminder): Long {
     return c.timeInMillis
 }
 
-@Composable private fun CalendarPage(reminders: List<Reminder>, onAdd: () -> Unit) {
+@Composable private fun CalendarPage(reminders: List<Reminder>, onAdd: () -> Unit, onComplete: (Reminder) -> Unit, onDelete: (Reminder) -> Unit) {
     var monthOffset by remember { mutableIntStateOf(0) }
     val month = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1); add(Calendar.MONTH, monthOffset) }
     var selectedDay by remember(monthOffset) { mutableIntStateOf(Calendar.getInstance().get(Calendar.DAY_OF_MONTH).takeIf { monthOffset == 0 } ?: 1) }
@@ -315,7 +317,7 @@ private fun nextRepeatTime(reminder: Reminder): Long {
         }
         val selected = reminders.filter { r -> val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }; d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == selectedDay }.sortedBy { it.scheduledAt }
         if (selected.isEmpty()) Text("No schedules for this day.", color = Muted, fontSize = 13.sp)
-        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(selected, key = { it.id }) { ReminderRow(it, onComplete = {}, onDelete = {}) } }
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(selected, key = { it.id }) { item -> ReminderRow(item, onComplete = { onComplete(item) }, onDelete = { onDelete(item) }) } }
     }
 }
 
