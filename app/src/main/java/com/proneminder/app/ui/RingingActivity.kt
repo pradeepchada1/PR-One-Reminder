@@ -1,9 +1,6 @@
 package com.pronereminder.app.ui
 
-import android.app.AlarmManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.net.Uri
@@ -25,15 +22,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.pronereminder.app.alarms.ReminderReceiver
-import java.util.Calendar
+import com.pronereminder.app.alarms.ReminderScheduler
+import com.pronereminder.app.data.ReminderDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class RingingActivity : ComponentActivity() {
     private var ringtone: Ringtone? = null
+    private val ioScope = CoroutineScope(Dispatchers.IO)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val title = intent.getStringExtra("title") ?: "One Reminder"
-        val id = intent.getLongExtra("id", System.currentTimeMillis())
+        val id = intent.getLongExtra("id", -1L)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val configuredSound = intent.getStringExtra("soundUri").orEmpty()
         val uri = configuredSound.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
@@ -53,6 +55,7 @@ class RingingActivity : ComponentActivity() {
         }
         setContent {
             var snooze by remember { mutableIntStateOf(5) }
+            var working by remember { mutableStateOf(false) }
             MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF258BEA))) {
                 Column(Modifier.fillMaxSize().background(Color(0xFFF2F8FF)).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Text("ONE REMINDER", color = Color(0xFF258BEA), fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
@@ -63,25 +66,61 @@ class RingingActivity : ComponentActivity() {
                     Text("Snooze for", color = Color(0xFF7890A6))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(5,10,15).forEach { n ->
-                            FilterChip(selected = snooze == n, onClick = { snooze = n }, label = { Text("$n min") })
+                            FilterChip(selected = snooze == n, onClick = { snooze = n }, enabled = !working, label = { Text("$n min") })
                         }
                     }
                     Spacer(Modifier.height(24.dp))
-                    Button(onClick = { scheduleSnooze(id, title, snooze); finishRinging() }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)) { Text("Snooze", fontSize = 17.sp) }
+                    Button(
+                        onClick = { if (!working && id >= 0L) { working = true; snoozeAlarm(id, snooze) } },
+                        enabled = !working && id >= 0L,
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = RoundedCornerShape(18.dp)
+                    ) { Text(if (working) "Please wait…" else "Snooze", fontSize = 17.sp) }
                     Spacer(Modifier.height(12.dp))
-                    OutlinedButton(onClick = { finishRinging() }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)) { Text("Dismiss", color = Color(0xFF258BEA), fontSize = 17.sp) }
+                    OutlinedButton(
+                        onClick = { if (!working && id >= 0L) { working = true; dismissAlarm(id) } },
+                        enabled = !working && id >= 0L,
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = RoundedCornerShape(18.dp)
+                    ) { Text("Dismiss", color = Color(0xFF258BEA), fontSize = 17.sp) }
                 }
             }
         }
     }
-    private fun scheduleSnooze(id: Long, title: String, minutes: Int) {
-        val intent = Intent(this, ReminderReceiver::class.java).putExtra("id", id).putExtra("title", title).putExtra("alarm", true).putExtra("soundUri", this.intent.getStringExtra("soundUri")).putExtra("vibration", this.intent.getBooleanExtra("vibration", true)).putExtra("volume", this.intent.getFloatExtra("volume", 1.0f))
-        val pending = PendingIntent.getBroadcast(this, id.toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val at = System.currentTimeMillis() + minutes * 60_000L
-        val manager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        if (android.os.Build.VERSION.SDK_INT >= 31 && !manager.canScheduleExactAlarms()) manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
-        else manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+
+    private fun snoozeAlarm(id: Long, minutes: Int) {
+        ioScope.launch {
+            val dao = ReminderDatabase.get(this@RingingActivity).reminderDao()
+            val reminder = dao.getById(id)
+            if (reminder != null) {
+                val snoozed = reminder.copy(
+                    scheduledAt = System.currentTimeMillis() + minutes * 60_000L,
+                    status = "Pending"
+                )
+                dao.update(snoozed)
+                ReminderScheduler.schedule(this@RingingActivity, snoozed)
+            }
+            runOnUiThread { finishRinging(id) }
+        }
     }
-    private fun finishRinging() { ringtone?.stop(); (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).cancel(); NotificationManagerCompat.from(this).cancel(intent.getLongExtra("id", 0L).toInt()); finish() }
-    override fun onDestroy() { ringtone?.stop(); super.onDestroy() }
+
+    private fun dismissAlarm(id: Long) {
+        ioScope.launch {
+            ReminderScheduler.cancel(this@RingingActivity, id)
+            ReminderDatabase.get(this@RingingActivity).reminderDao().setStatus(id, "Completed")
+            runOnUiThread { finishRinging(id) }
+        }
+    }
+
+    private fun finishRinging(id: Long) {
+        ringtone?.stop()
+        (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).cancel()
+        NotificationManagerCompat.from(this).cancel(id.toInt())
+        finish()
+    }
+
+    override fun onDestroy() {
+        ringtone?.stop()
+        super.onDestroy()
+    }
 }
