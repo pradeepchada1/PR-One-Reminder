@@ -159,7 +159,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                 val tasks = reminders.filter { it.entryType == "Task" && it.status == "Pending" }.sortedBy { it.scheduledAt }
                 Spacer(Modifier.height(12.dp))
                 if (tasks.isEmpty()) EmptyAgenda { showCreate = true } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(tasks, key = { it.id }) { task -> ReminderRow(task, onComplete = { scope.launch { database.reminderDao().setStatus(task.id, "Completed") } }, onDelete = { scope.launch { database.reminderDao().delete(task.id) } }) }
+                    items(tasks, key = { it.id }) { task -> ReminderRow(task, onComplete = { scope.launch { ReminderScheduler.cancel(context, task.id); database.reminderDao().setStatus(task.id, "Completed") } }, onDelete = { scope.launch { database.reminderDao().delete(task.id) } }) }
                 }
             } else if (page == "History") {
                 Text("Completed & Missed", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
