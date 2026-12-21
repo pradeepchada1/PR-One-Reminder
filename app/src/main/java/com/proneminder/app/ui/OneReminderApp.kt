@@ -200,10 +200,19 @@ fun OneReminderApp(database: ReminderDatabase) {
                     else EmptyAgenda { showCreate = true }
                 } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(planItems, key = { it.id }) { item ->
-                        ReminderRow(item,
-                            onComplete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().setStatus(item.id, "Completed") } },
-                            onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } },
-                            onEdit = { if (showPlanTrips) tripPlannerReminder = item else editingReminder = item })
+                        if (showPlanTrips) {
+                            TripPlanCard(
+                                reminder = item,
+                                onOpen = { tripPlannerReminder = item },
+                                onComplete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().setStatus(item.id, "Completed") } },
+                                onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }
+                            )
+                        } else {
+                            ReminderRow(item,
+                                onComplete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().setStatus(item.id, "Completed") } },
+                                onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } },
+                                onEdit = { editingReminder = item })
+                        }
                     }
                 }
             } else if (page == "Search") {
@@ -424,6 +433,45 @@ fun OneReminderApp(database: ReminderDatabase) {
         }
     }
 }
+@Composable private fun TripPlanCard(reminder: Reminder, onOpen: () -> Unit, onComplete: () -> Unit, onDelete: () -> Unit) {
+    val plan = remember(reminder.id, reminder.notes) {
+        try { JSONObject(reminder.notes).takeIf { it.optInt("tripPlanVersion") == 1 } } catch (_: Exception) { null }
+    }
+    val destination = plan?.optString("destination", "").orEmpty().ifBlank { "Destination not added" }
+    val checklist = plan?.optJSONArray("checklist")
+    val total = checklist?.length() ?: 0
+    val done = if (checklist == null) 0 else (0 until checklist.length()).count { checklist.optJSONObject(it)?.optBoolean("done", false) == true }
+    val hasReturn = (plan?.optLong("returnAt", 0L) ?: 0L) > 0L
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(reminder.title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(destination, color = Muted, fontSize = 13.sp)
+                }
+                Surface(color = Blue.copy(alpha = .10f), shape = RoundedCornerShape(50)) {
+                    Text("TRIP", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(reminder.scheduledAt)), color = Muted, fontSize = 12.sp)
+                if (total > 0) Text("$done of $total checklist items", color = Muted, fontSize = 12.sp)
+            }
+            if (total > 0) {
+                LinearProgressIndicator(progress = { done.toFloat() / total.toFloat() }, modifier = Modifier.fillMaxWidth(), color = Blue, trackColor = Canvas)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (hasReturn) "Return reminder set" else "Return reminder not set", color = if (hasReturn) Color(0xFF25845D) else Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = onComplete) { Text("Complete", color = Color(0xFF25845D)) }
+                TextButton(onClick = onDelete) { Text("Delete", color = Muted) }
+            }
+            Button(onClick = onOpen, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp)) {
+                Text("Open trip plan")
+            }
+        }
+    }
+}
+
 @Composable private fun ReminderRow(reminder: Reminder, onComplete: () -> Unit, onDelete: () -> Unit, onEdit: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
