@@ -529,30 +529,62 @@ fun OneReminderApp(database: ReminderDatabase) {
     var title by remember(reminder.id) { mutableStateOf(reminder.title) }
     var scheduledAt by remember(reminder.id) { mutableLongStateOf(reminder.scheduledAt) }
     var notes by remember(reminder.id) { mutableStateOf(reminder.notes) }
+    var alarmSoundUri by remember(reminder.id) { mutableStateOf(reminder.alarmSoundUri) }
+    var alarmVibration by remember(reminder.id) { mutableStateOf(reminder.alarmVibration) }
+    var alarmVolume by remember(reminder.id) { mutableFloatStateOf(reminder.alarmVolume.coerceIn(0.1f, 1f)) }
+    val soundPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            alarmSoundUri = uri.toString()
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (reminder.isAlarm) "Edit alarm" else "Edit schedule", color = Ink, fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true)
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Title") }, singleLine = true)
                 OutlinedButton(onClick = {
                     val c = Calendar.getInstance().apply { timeInMillis = scheduledAt }
                     DatePickerDialog(context, { _, y, m, d -> c.set(y, m, d); scheduledAt = c.timeInMillis }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
-                }) { Text(SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(scheduledAt))) }
+                }, modifier = Modifier.fillMaxWidth()) { Text(SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(scheduledAt))) }
                 OutlinedButton(onClick = {
                     val c = Calendar.getInstance().apply { timeInMillis = scheduledAt }
                     TimePickerDialog(context, { _, h, min -> c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, min); scheduledAt = c.timeInMillis }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), false).show()
-                }) { Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(scheduledAt))) }
-                OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, minLines = 2)
+                }, modifier = Modifier.fillMaxWidth()) { Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(scheduledAt))) }
+                if (reminder.isAlarm) {
+                    HorizontalDivider(color = Canvas)
+                    Text("Alarm controls", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    OutlinedButton(onClick = { soundPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (alarmSoundUri.isBlank()) "Choose alarm sound" else "Change alarm sound")
+                    }
+                    if (alarmSoundUri.isNotBlank()) Text("A custom sound is selected", color = Muted, fontSize = 11.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = alarmVibration, onCheckedChange = { alarmVibration = it })
+                        Text("Vibrate when ringing", color = Ink)
+                    }
+                    Text("Alarm volume · ${(alarmVolume * 100).toInt()}%", color = Ink, fontWeight = FontWeight.Medium)
+                    Slider(value = alarmVolume, onValueChange = { alarmVolume = it }, valueRange = 0.1f..1f)
+                }
+                OutlinedTextField(notes, { notes = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Notes") }, minLines = 2)
             }
         },
-        confirmButton = { TextButton(enabled = title.isNotBlank(), onClick = { onSave(reminder.copy(title = title.trim(), scheduledAt = scheduledAt, notes = notes, status = "Pending")) }) { Text("Save changes") } },
+        confirmButton = {
+            TextButton(enabled = title.isNotBlank(), onClick = {
+                onSave(reminder.copy(
+                    title = title.trim(),
+                    scheduledAt = scheduledAt,
+                    notes = notes,
+                    status = "Pending",
+                    alarmSoundUri = if (reminder.isAlarm) alarmSoundUri else reminder.alarmSoundUri,
+                    alarmVibration = if (reminder.isAlarm) alarmVibration else reminder.alarmVibration,
+                    alarmVolume = if (reminder.isAlarm) alarmVolume else reminder.alarmVolume
+                ))
+            }) { Text("Save changes") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
-
-
-
 
 @Composable private fun DashboardMetricLight(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(modifier, color = Blue.copy(alpha = .08f), shape = RoundedCornerShape(13.dp)) {
