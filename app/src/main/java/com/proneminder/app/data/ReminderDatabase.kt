@@ -17,8 +17,8 @@ abstract class ReminderDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE reminders ADD COLUMN entryType TEXT NOT NULL DEFAULT 'Reminder'")
                 db.execSQL("ALTER TABLE reminders ADD COLUMN repeatInterval INTEGER NOT NULL DEFAULT 1")
                 db.execSQL("ALTER TABLE reminders ADD COLUMN repeatWeekdays TEXT NOT NULL DEFAULT ''")
-                db.execSQL("ALTER TABLE reminders ADD COLUMN repeatUntil INTEGER")
-                db.execSQL("ALTER TABLE reminders ADD COLUMN repeatCount INTEGER")
+                db.execSQL("ALTER TABLE reminders ADD COLUMN repeatUntil INTEGER DEFAULT 0")
+                db.execSQL("ALTER TABLE reminders ADD COLUMN repeatCount INTEGER DEFAULT 0")
                 db.execSQL("ALTER TABLE reminders ADD COLUMN completedOccurrences INTEGER NOT NULL DEFAULT 0")
             }
         }
