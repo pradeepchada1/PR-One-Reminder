@@ -7,6 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -123,14 +126,12 @@ fun OneReminderApp(database: ReminderDatabase) {
                             onDelete = { scope.launch { ReminderScheduler.cancel(context, reminder.id); database.reminderDao().delete(reminder.id) } })
                     }
                 }
+            } else if (page == "Calendar") {
+                CalendarPage(reminders = reminders, onAdd = { showCreate = true })
             } else {
                 Text(page, color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
-                val filtered = when(page) {
-                    "Alarms" -> reminders.filter { it.isAlarm }
-                    "Calendar" -> reminders
-                    else -> reminders
-                }
+                val filtered = when(page) { "Alarms" -> reminders.filter { it.isAlarm }; else -> reminders }
                 if (filtered.isEmpty()) EmptyAgenda { showCreate = true } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(filtered, key = { it.id }) { item -> ReminderRow(item, onComplete = { scope.launch {
                         ReminderScheduler.cancel(context, item.id)
@@ -250,4 +251,46 @@ private fun nextRepeatTime(reminder: Reminder): Long {
         else -> c.add(Calendar.DAY_OF_YEAR, 1)
     }
     return c.timeInMillis
+}
+
+@Composable private fun CalendarPage(reminders: List<Reminder>, onAdd: () -> Unit) {
+    var monthOffset by remember { mutableIntStateOf(0) }
+    val month = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1); add(Calendar.MONTH, monthOffset) }
+    var selectedDay by remember(monthOffset) { mutableIntStateOf(Calendar.getInstance().get(Calendar.DAY_OF_MONTH).takeIf { monthOffset == 0 } ?: 1) }
+    val year = month.get(Calendar.YEAR)
+    val monthIndex = month.get(Calendar.MONTH)
+    val days = month.getActualMaximum(Calendar.DAY_OF_MONTH)
+    val firstOffset = (month.get(Calendar.DAY_OF_WEEK) + 5) % 7
+    val cells = List(firstOffset) { 0 } + (1..days).toList()
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(month.time), modifier = Modifier.weight(1f), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            TextButton(onClick = { monthOffset-- }) { Text("‹") }
+            TextButton(onClick = { monthOffset++ }) { Text("›") }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+            listOf("M","T","W","T","F","S","S").forEach { Text(it, color = Muted, fontSize = 12.sp) }
+        }
+        LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.fillMaxWidth().height(260.dp), userScrollEnabled = false) {
+            items(cells) { day ->
+                if (day == 0) Spacer(Modifier.size(42.dp)) else {
+                    val hasItems = reminders.any { r -> val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }; d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == day }
+                    Box(Modifier.padding(2.dp).size(38.dp).background(if (day == selectedDay) Blue else Color.Transparent, RoundedCornerShape(13.dp)).clickable { selectedDay = day }, contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(day.toString(), color = if (day == selectedDay) Color.White else Ink, fontWeight = if (day == selectedDay) FontWeight.Bold else FontWeight.Normal)
+                            if (hasItems) Box(Modifier.size(4.dp).background(if (day == selectedDay) Color.White else Blue, RoundedCornerShape(50)))
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Calendar.getInstance().apply { set(year, monthIndex, selectedDay) }.time), modifier = Modifier.weight(1f), color = Ink, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onAdd) { Text("+ Add", color = Blue) }
+        }
+        val selected = reminders.filter { r -> val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }; d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == selectedDay }.sortedBy { it.scheduledAt }
+        if (selected.isEmpty()) Text("No schedules for this day.", color = Muted, fontSize = 13.sp)
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(selected, key = { it.id }) { ReminderRow(it, onComplete = {}, onDelete = {}) } }
+    }
 }
