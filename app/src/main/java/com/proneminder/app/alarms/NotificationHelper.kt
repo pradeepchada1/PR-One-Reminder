@@ -1,4 +1,4 @@
-package com.proneminder.app.alarms
+package com.pronereminder.app.alarms
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
