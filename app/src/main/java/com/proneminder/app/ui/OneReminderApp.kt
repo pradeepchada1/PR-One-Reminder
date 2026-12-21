@@ -441,7 +441,7 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
         }
         val selected = reminders.filter { r -> val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }; d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == selectedDay }.sortedBy { it.scheduledAt }
         if (selected.isEmpty()) Text("No schedules for this day.", color = Muted, fontSize = 13.sp)
-        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(selected, key = { it.id }) { item -> ReminderRow(item, onComplete = { onComplete(item) }, onDelete = { onDelete(item) }) } }
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(selected, key = { it.id }) { item -> ReminderRow(item, onComplete = { onComplete(item) }, onDelete = { onDelete(item) }, onEdit = { }) } }
     }
 }
 
