@@ -4,14 +4,33 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Reminder::class], version = 1, exportSchema = true)
+@Database(entities = [Reminder::class], version = 2, exportSchema = true)
 abstract class ReminderDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
+
     companion object {
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE reminders ADD COLUMN entryType TEXT NOT NULL DEFAULT 'Reminder'")
+                db.execSQL("ALTER TABLE reminders ADD COLUMN repeatInterval INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE reminders ADD COLUMN repeatWeekdays TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE reminders ADD COLUMN repeatUntil INTEGER")
+                db.execSQL("ALTER TABLE reminders ADD COLUMN repeatCount INTEGER")
+                db.execSQL("ALTER TABLE reminders ADD COLUMN completedOccurrences INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         @Volatile private var INSTANCE: ReminderDatabase? = null
+
         fun get(context: Context): ReminderDatabase = INSTANCE ?: synchronized(this) {
-            INSTANCE ?: Room.databaseBuilder(context.applicationContext, ReminderDatabase::class.java, "one_reminder.db").build().also { INSTANCE = it }
+            INSTANCE ?: Room.databaseBuilder(
+                context.applicationContext,
+                ReminderDatabase::class.java,
+                "one_reminder.db"
+            ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
         }
     }
 }
