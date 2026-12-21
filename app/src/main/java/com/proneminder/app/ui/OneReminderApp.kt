@@ -133,48 +133,89 @@ fun OneReminderApp(database: ReminderDatabase) {
             }
             Spacer(Modifier.height(22.dp))
             if (page == "Home") {
-                Text(greeting(), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date()), color = Muted)
+                val today = reminders.filter { sameDay(it.scheduledAt) && it.status == "Pending" }.sortedBy { it.scheduledAt }
+                val upcoming = reminders.filter { it.status == "Pending" && it.scheduledAt > System.currentTimeMillis() && !sameDay(it.scheduledAt) }.sortedBy { it.scheduledAt }.take(3)
+                val overdue = reminders.count { it.status == "Overdue" }
+                Text(greeting(), color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text(SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date()), color = Muted, fontSize = 13.sp)
+                Spacer(Modifier.height(16.dp))
+                Card(colors = CardDefaults.cardColors(containerColor = Blue), shape = RoundedCornerShape(26.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Plan your day", color = Color.White.copy(alpha = .82f), fontSize = 12.sp)
+                                Text(if (today.isEmpty()) "A fresh start awaits." else "${today.size} things on your agenda", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Surface(color = Color.White.copy(alpha = .18f), shape = RoundedCornerShape(16.dp)) {
+                                Icon(Icons.Default.CalendarMonth, null, tint = Color.White, modifier = Modifier.padding(12.dp).size(26.dp))
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            DashboardMetric("TODAY", today.size.toString(), Modifier.weight(1f))
+                            DashboardMetric("UPCOMING", upcoming.size.toString(), Modifier.weight(1f))
+                            DashboardMetric("OVERDUE", overdue.toString(), Modifier.weight(1f))
+                        }
+                    }
+                }
                 Spacer(Modifier.height(14.dp))
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(22.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                        Text("Smart Quick Add", color = Ink, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(6.dp))
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(value = quickText, onValueChange = { quickText = it }, modifier = Modifier.weight(1f), placeholder = { Text("Try “Tomorrow 9 AM, visit the bank”") }, singleLine = true)
-                            IconButton(onClick = { val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your schedule"); try { speechLauncher.launch(intent) } catch (_: Exception) { } }) { Icon(Icons.Default.Mic, "Speak schedule", tint = Blue) }
+                            Column(Modifier.weight(1f)) {
+                                Text("Quick Add", color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text("Type naturally or speak your reminder", color = Muted, fontSize = 11.sp)
+                            }
+                            Icon(Icons.Default.Mic, null, tint = Blue)
                         }
-                        Button(onClick = { quickPreview = QuickAddParser.parse(quickText) }, enabled = quickText.isNotBlank(), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Preview schedule") }
+                        OutlinedTextField(
+                            value = quickText, onValueChange = { quickText = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("e.g. Tomorrow 9 AM, visit the bank", fontSize = 12.sp) },
+                            singleLine = true, shape = RoundedCornerShape(15.dp)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your schedule"); try { speechLauncher.launch(intent) } catch (_: Exception) { } },
+                                modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)
+                            ) { Icon(Icons.Default.Mic, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)); Text("Speak") }
+                            Button(
+                                onClick = { quickPreview = QuickAddParser.parse(quickText) },
+                                enabled = quickText.isNotBlank(), modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(13.dp)
+                            ) { Text("Preview & save") }
+                        }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SummaryCard("Today", reminders.count { sameDay(it.scheduledAt) }.toString(), Modifier.weight(1f))
-                    SummaryCard("Reminders", reminders.count { !it.isAlarm && it.status == "Pending" }.toString(), Modifier.weight(1f))
-                    SummaryCard("Alarms", reminders.count { it.isAlarm && it.status == "Pending" }.toString(), Modifier.weight(1f))
+                Text("Quick actions", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DashboardAction("Reminder", "＋", Modifier.weight(1f)) { showCreate = true }
+                    DashboardAction("Calendar", "▦", Modifier.weight(1f)) { page = "Calendar" }
+                    DashboardAction("My Plans", "✓", Modifier.weight(1f)) { page = "My Plans" }
+                    DashboardAction("Alarms", "◷", Modifier.weight(1f)) { page = "Alarms" }
                 }
-                Spacer(Modifier.height(22.dp))
-                Card(Modifier.fillMaxWidth().clickable { showCreate = true }, colors = CardDefaults.cardColors(containerColor = Blue), shape = RoundedCornerShape(22.dp)) {
-                    Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Create New Schedule", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                            Text("Add a reminder, task or alarm", color = Color.White.copy(alpha = .85f), fontSize = 13.sp)
-                        }
-                        Icon(Icons.Default.Add, null, tint = Color.White, modifier = Modifier.size(30.dp))
+                Spacer(Modifier.height(18.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Today's agenda", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(if (today.isEmpty()) "Nothing planned for today" else "Your next commitments", color = Muted, fontSize = 11.sp)
                     }
+                    TextButton(onClick = { page = "Calendar" }) { Text("View calendar") }
                 }
-                Spacer(Modifier.height(24.dp))
-                Text("Today's Agenda", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(10.dp))
-                val today = reminders.filter { sameDay(it.scheduledAt) }.sortedBy { it.scheduledAt }
-                if (today.isEmpty()) EmptyAgenda { showCreate = true } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(today, key = { it.id }) { reminder ->
-                        ReminderRow(reminder, onComplete = { scope.launch {
-                            ReminderScheduler.cancel(context, reminder.id)
-                            if (reminder.repeatRule == "Never") database.reminderDao().setStatus(reminder.id, "Completed")
-                            else { val next = nextRepeatTime(reminder); if (next == null) database.reminderDao().setStatus(reminder.id, "Completed") else { val updated = reminder.copy(scheduledAt = next, status = "Pending", completedOccurrences = reminder.completedOccurrences + 1); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } }
-                        } },
-                            onDelete = { scope.launch { ReminderScheduler.cancel(context, reminder.id); database.reminderDao().delete(reminder.id) } }, onEdit = { editingReminder = reminder })
+                if (today.isEmpty()) EmptyAgenda { showCreate = true }
+                else today.take(5).forEach { reminder ->
+                    ReminderRow(reminder, onComplete = { scope.launch {
+                        ReminderScheduler.cancel(context, reminder.id)
+                        if (reminder.repeatRule == "Never") database.reminderDao().setStatus(reminder.id, "Completed")
+                        else { val next = nextRepeatTime(reminder); if (next == null) database.reminderDao().setStatus(reminder.id, "Completed") else { val updated = reminder.copy(scheduledAt = next, status = "Pending", completedOccurrences = reminder.completedOccurrences + 1); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } }
+                    } }, onDelete = { scope.launch { ReminderScheduler.cancel(context, reminder.id); database.reminderDao().delete(reminder.id) } }, onEdit = { editingReminder = reminder })
+                }
+                if (upcoming.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Text("Coming up", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    upcoming.forEach { item ->
+                        ReminderRow(item, onComplete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().setStatus(item.id, "Completed") } }, onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }, onEdit = { editingReminder = item })
                     }
                 }
             } else if (page == "Calendar") {
@@ -485,6 +526,25 @@ fun OneReminderApp(database: ReminderDatabase) {
     )
 }
 
+
+@Composable private fun DashboardMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(modifier, color = Color.White.copy(alpha = .16f), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
+            Text(value, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            Text(label, color = Color.White.copy(alpha = .78f), fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable private fun DashboardAction(label: String, symbol: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Card(modifier.clickable(onClick = onClick), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(symbol, color = Blue, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}
+
 @Composable private fun SummaryCard(label: String, value: String, modifier: Modifier = Modifier) {
     Card(modifier, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(14.dp)) { Text(value, color = Blue, fontSize = 23.sp, fontWeight = FontWeight.Bold); Text(label, color = Muted, fontSize = 11.sp) }
@@ -501,7 +561,7 @@ fun OneReminderApp(database: ReminderDatabase) {
 }
 @Composable private fun TripPlanCard(reminder: Reminder, onOpen: () -> Unit, onComplete: () -> Unit, onDelete: () -> Unit) {
     val plan = remember(reminder.id, reminder.notes) {
-        try { JSONObject(reminder.notes).takeIf { it.optInt("tripPlanVersion") == 1 } } catch (_: Exception) { null }
+        try { JSONObject(reminder.notes).takeIf { it.optInt("tripPlanVersion") in 1..2 } } catch (_: Exception) { null }
     }
     val destination = plan?.optString("destination", "").orEmpty().ifBlank { "Destination not added" }
     val checklist = plan?.optJSONArray("checklist")
