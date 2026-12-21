@@ -1,4 +1,4 @@
-package com.proneminder.app.data
+package com.pronereminder.app.data
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
