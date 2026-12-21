@@ -553,6 +553,18 @@ fun OneReminderApp(database: ReminderDatabase) {
 
 
 
+
+@Composable private fun DashboardMetricLight(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(modifier, color = Blue.copy(alpha = .08f), shape = RoundedCornerShape(13.dp)) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(value, color = Blue, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                Text(label, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
 @Composable private fun PlanOverviewTile(title: String, count: String, modifier: Modifier = Modifier, selected: Boolean, onClick: () -> Unit) {
     Card(modifier.clickable(onClick = onClick), colors = CardDefaults.cardColors(containerColor = if (selected) Blue.copy(alpha = .10f) else Color.White), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(12.dp)) {
@@ -820,12 +832,30 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
     val days = month.getActualMaximum(Calendar.DAY_OF_MONTH)
     val firstOffset = (month.get(Calendar.DAY_OF_WEEK) + 5) % 7
     val cells = List(firstOffset) { 0 } + (1..days).toList()
+    val monthItems = reminders.count { r -> val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }; d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex }
+    val monthPending = reminders.count { r -> val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }; d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && r.status == "Pending" }
     Column(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(month.time), modifier = Modifier.weight(1f), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            TextButton(onClick = { monthOffset-- }) { Text("‹") }
-            TextButton(onClick = { monthOffset++ }) { Text("›") }
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(22.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Your calendar", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text("Plan ahead, one day at a time", color = Muted, fontSize = 11.sp)
+                    }
+                    TextButton(onClick = { monthOffset = 0 }) { Text("Today") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(month.time), modifier = Modifier.weight(1f), color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = { monthOffset-- }) { Text("‹", color = Blue, fontSize = 25.sp) }
+                    IconButton(onClick = { monthOffset++ }) { Text("›", color = Blue, fontSize = 25.sp) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DashboardMetricLight("SCHEDULES", monthItems.toString(), Modifier.weight(1f))
+                    DashboardMetricLight("UPCOMING", monthPending.toString(), Modifier.weight(1f))
+                }
+            }
         }
+        Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
             listOf("M","T","W","T","F","S","S").forEach { Text(it, color = Muted, fontSize = 12.sp) }
         }
@@ -843,9 +873,14 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
             }
         }
         Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Calendar.getInstance().apply { set(year, monthIndex, selectedDay) }.time), modifier = Modifier.weight(1f), color = Ink, fontWeight = FontWeight.Bold)
-            TextButton(onClick = onAdd) { Text("+ Add", color = Blue) }
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Selected day", color = Muted, fontSize = 10.sp)
+                    Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Calendar.getInstance().apply { set(year, monthIndex, selectedDay) }.time), color = Ink, fontWeight = FontWeight.Bold)
+                }
+                TextButton(onClick = onAdd) { Icon(Icons.Default.Add, null); Text("Add") }
+            }
         }
         val selected = reminders.filter { r -> val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }; d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == selectedDay }.sortedBy { it.scheduledAt }
         if (selected.isEmpty()) Text("No schedules for this day.", color = Muted, fontSize = 13.sp)
