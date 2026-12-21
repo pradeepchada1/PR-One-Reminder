@@ -1,4 +1,4 @@
-package com.proneminder.app.alarms
+package com.pronereminder.app.alarms
 
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -6,9 +6,9 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.proneminder.app.MainActivity
-import com.proneminder.app.R
-import com.proneminder.app.ui.RingingActivity
+import com.pronereminder.app.MainActivity
+import com.pronereminder.app.R
+import com.pronereminder.app.ui.RingingActivity
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
