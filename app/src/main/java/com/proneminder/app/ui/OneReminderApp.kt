@@ -64,7 +64,7 @@ fun OneReminderApp(database: ReminderDatabase) {
         if (uri != null) {
             val array = JSONArray()
             reminders.forEach { item -> array.put(JSONObject().put("title", item.title).put("scheduledAt", item.scheduledAt).put("category", item.category).put("repeatRule", item.repeatRule).put("leadMinutes", item.leadMinutes).put("isAlarm", item.isAlarm).put("notes", item.notes).put("status", item.status).put("createdAt", item.createdAt).put("entryType", item.entryType).put("repeatInterval", item.repeatInterval).put("repeatWeekdays", item.repeatWeekdays).put("repeatUntil", item.repeatUntil ?: JSONObject.NULL).put("repeatCount", item.repeatCount ?: JSONObject.NULL).put("completedOccurrences", item.completedOccurrences)) }
-            val backup = JSONObject().put("app", "One Reminder").put("schemaVersion", 1).put("reminders", array)
+            val backup = JSONObject().put("app", "One Reminder").put("schemaVersion", 2).put("reminders", array)
             try { context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(backup.toString(2)) } } catch (_: Exception) { }
         }
     }
@@ -228,6 +228,11 @@ fun OneReminderApp(database: ReminderDatabase) {
     var category by remember { mutableStateOf("Personal") }
     var alarm by remember { mutableStateOf(false) }
     var repeat by remember { mutableStateOf("Never") }
+    var repeatIntervalText by remember { mutableStateOf("1") }
+    var selectedWeekdays by remember { mutableStateOf(setOf(Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY)) }
+    var repeatUntilEnabled by remember { mutableStateOf(false) }
+    var repeatUntil by remember { mutableLongStateOf(System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000) }
+    var repeatCountText by remember { mutableStateOf("") }
     var lead by remember { mutableIntStateOf(0) }
     var notes by remember { mutableStateOf("") }
     val cal = remember { Calendar.getInstance().apply { add(Calendar.MINUTE, 10); set(Calendar.SECOND, 0) } }
@@ -266,8 +271,41 @@ fun OneReminderApp(database: ReminderDatabase) {
             Box {
                 OutlinedButton(onClick = { repeatExpanded = true }) { Text("Repeat: $repeat") }
                 DropdownMenu(repeatExpanded, { repeatExpanded = false }) {
-                    listOf("Never","Daily","Weekdays","Weekly","Monthly","Yearly").forEach { DropdownMenuItem(text = { Text(it) }, onClick = { repeat = it; repeatExpanded = false }) }
+                    listOf("Never","Daily","Weekdays","Weekly","Selected weekdays","Monthly","Yearly","Custom").forEach { DropdownMenuItem(text = { Text(it) }, onClick = { repeat = it; repeatExpanded = false }) }
                 }
+            }
+            if (repeat != "Never") {
+                OutlinedTextField(
+                    value = repeatIntervalText,
+                    onValueChange = { repeatIntervalText = it.filter(Char::isDigit).take(3) },
+                    label = { Text(if (repeat == "Weekly") "Repeat every N weeks" else if (repeat == "Monthly") "Repeat every N months" else if (repeat == "Yearly") "Repeat every N years" else "Repeat interval") },
+                    singleLine = true
+                )
+                if (repeat == "Selected weekdays") {
+                    Text("Repeat on", color = Ink, fontWeight = FontWeight.Medium)
+                    val weekdayLabels = listOf("Sun" to Calendar.SUNDAY, "Mon" to Calendar.MONDAY, "Tue" to Calendar.TUESDAY, "Wed" to Calendar.WEDNESDAY, "Thu" to Calendar.THURSDAY, "Fri" to Calendar.FRIDAY, "Sat" to Calendar.SATURDAY)
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        weekdayLabels.forEach { (label, day) ->
+                            FilterChip(selected = day in selectedWeekdays, onClick = { selectedWeekdays = if (day in selectedWeekdays) selectedWeekdays - day else selectedWeekdays + day }, label = { Text(label, fontSize = 10.sp) })
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(repeatUntilEnabled, { repeatUntilEnabled = it })
+                    Text("Set recurrence end date")
+                }
+                if (repeatUntilEnabled) {
+                    OutlinedButton(onClick = {
+                        val c = Calendar.getInstance().apply { timeInMillis = repeatUntil }
+                        DatePickerDialog(context, { _, y, m, d -> c.set(y, m, d); repeatUntil = c.timeInMillis }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
+                    }) { Text("Ends: " + SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(repeatUntil))) }
+                }
+                OutlinedTextField(
+                    value = repeatCountText,
+                    onValueChange = { repeatCountText = it.filter(Char::isDigit).take(4) },
+                    label = { Text("Maximum occurrences (optional)") },
+                    singleLine = true
+                )
             }
             var leadExpanded by remember { mutableStateOf(false) }
             Box {
@@ -279,7 +317,7 @@ fun OneReminderApp(database: ReminderDatabase) {
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(alarm, { alarm = it }); Text("Use ringing alarm") }
             OutlinedTextField(notes, { notes = it }, label = { Text("Notes (optional)") }, minLines = 2)
         }
-    }, confirmButton = { TextButton(enabled = title.isNotBlank(), onClick = { onSave(Reminder(title = title.trim(), scheduledAt = selectedAt, category = category, repeatRule = repeat, leadMinutes = lead, isAlarm = alarm, notes = notes, entryType = entryType)) }) { Text("Save") } },
+    }, confirmButton = { TextButton(enabled = title.isNotBlank(), onClick = { onSave(Reminder(title = title.trim(), scheduledAt = selectedAt, category = category, repeatRule = repeat, leadMinutes = lead, isAlarm = alarm, notes = notes, entryType = entryType, repeatInterval = repeatIntervalText.toIntOrNull()?.coerceIn(1, 365) ?: 1, repeatWeekdays = selectedWeekdays.sorted().joinToString(","), repeatUntil = if (repeatUntilEnabled) repeatUntil else null, repeatCount = repeatCountText.toIntOrNull()?.coerceIn(1, 9999))) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 private fun sameDay(millis: Long): Boolean {
