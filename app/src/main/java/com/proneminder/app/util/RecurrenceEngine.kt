@@ -62,8 +62,14 @@ object RecurrenceEngine {
                         set(Calendar.MILLISECOND, 0)
                         set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
                     }.timeInMillis
-                    val weeksFromAnchor = ((candidateWeek - anchorDay) / (7L * 24 * 60 * 60 * 1000)).toInt()
-                    if (weeksFromAnchor >= 0 && weeksFromAnchor % interval == 0 &&
+                    val weekCursor = Calendar.getInstance().apply { timeInMillis = anchorDay }
+                    var weeksFromAnchor = 0
+                    while (weekCursor.timeInMillis < candidateWeek && weeksFromAnchor <= interval) {
+                        weekCursor.add(Calendar.WEEK_OF_YEAR, 1)
+                        weeksFromAnchor++
+                    }
+                    if (weekCursor.timeInMillis == candidateWeek &&
+                        weeksFromAnchor % interval == 0 &&
                         candidate.get(Calendar.DAY_OF_WEEK) in selected) {
                         found = candidate.timeInMillis
                         break
