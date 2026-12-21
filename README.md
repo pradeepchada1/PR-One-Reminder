@@ -33,9 +33,16 @@ One Reminder is a standalone, offline-first Android app for schedules, reminders
 ## Build
 Open the repository in Android Studio with JDK 17. Sync Gradle and run the `app` configuration on an Android device. Android Gradle Plugin 8.10.1, Kotlin 2.0.21 and compile SDK 36 are configured.
 
+## New in the current development milestone
+- Room schema v2 migration adds distinct Reminder/Task entry types and recurrence metadata without discarding existing local records
+- Dedicated Tasks screen and Completed & Missed history screen
+- One-time pending reminders are marked Overdue on app launch
+- Recurrence engine supports intervals, weekdays, selected weekdays, monthly/yearly date clamping, optional end timestamps and occurrence limits
+- JSON backup now preserves the new task and recurrence fields
+
 ## Remaining before a public release
-- Add dedicated task workflows and completed/missed history
-- Add custom repeat interval, selected weekdays, end date and repeat count
+- Add schedule editing and rescheduling controls
+- Add UI controls for recurrence interval, selected weekdays, end date and repeat count
 - Improve natural-language parsing and date/time ambiguity confirmation
 - Add editable schedules, rescheduling and richer reminder actions
 - Add custom alarm sound/vibration/volume controls and a permission education screen
