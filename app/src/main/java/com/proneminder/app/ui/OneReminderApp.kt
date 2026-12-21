@@ -430,7 +430,19 @@ fun OneReminderApp(database: ReminderDatabase) {
                         ReminderRow(item,
                             onComplete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().setStatus(item.id, "Completed") } },
                             onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } },
-                            onEdit = { editingReminder = item })
+                            onEdit = { editingReminder = item },
+                            onPauseToggle = {
+                                scope.launch {
+                                    if (item.status == "Paused") {
+                                        val resumed = item.copy(status = if (item.scheduledAt < System.currentTimeMillis()) "Overdue" else "Pending")
+                                        database.reminderDao().update(resumed)
+                                        if (resumed.status == "Pending") ReminderScheduler.schedule(context, resumed)
+                                    } else {
+                                        ReminderScheduler.cancel(context, item.id)
+                                        database.reminderDao().setStatus(item.id, "Paused")
+                                    }
+                                }
+                            })
                     }
                 }
             }
