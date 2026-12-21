@@ -250,7 +250,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                     if (showPlanHistory) Text("Completed and missed items will appear here.", color = Muted)
                     else if (showPlanTrips) Text("Your planned journeys will appear here. Add a trip with its destination, itinerary and packing checklist.", color = Muted)
                     else EmptyAgenda { showCreate = true }
-                } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                } else LazyColumn(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(planItems, key = { it.id }) { item ->
                         if (showPlanTrips) {
                             TripPlanCard(
@@ -420,7 +420,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     var returnAt by remember(reminder.id) { mutableLongStateOf(stored?.optLong("returnAt", 0L)?.takeIf { it > 0 } ?: (reminder.scheduledAt + 24L * 60 * 60 * 1000)) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Trip planner") },
+        title = { Text("Plan your trip", color = Ink, fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
@@ -531,7 +531,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     var notes by remember(reminder.id) { mutableStateOf(reminder.notes) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit schedule") },
+        title = { Text(if (reminder.isAlarm) "Edit alarm" else "Edit schedule", color = Ink, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true)
