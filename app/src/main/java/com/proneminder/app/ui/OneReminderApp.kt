@@ -63,7 +63,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             val array = JSONArray()
-            reminders.forEach { item -> array.put(JSONObject().put("title", item.title).put("scheduledAt", item.scheduledAt).put("category", item.category).put("repeatRule", item.repeatRule).put("leadMinutes", item.leadMinutes).put("isAlarm", item.isAlarm).put("notes", item.notes).put("status", item.status).put("createdAt", item.createdAt).put("entryType", item.entryType).put("repeatInterval", item.repeatInterval).put("repeatWeekdays", item.repeatWeekdays).put("repeatUntil", item.repeatUntil ?: JSONObject.NULL).put("repeatCount", item.repeatCount ?: JSONObject.NULL).put("completedOccurrences", item.completedOccurrences)) }
+            reminders.forEach { item -> array.put(JSONObject().put("title", item.title).put("scheduledAt", item.scheduledAt).put("category", item.category).put("repeatRule", item.repeatRule).put("leadMinutes", item.leadMinutes).put("isAlarm", item.isAlarm).put("notes", item.notes).put("status", item.status).put("createdAt", item.createdAt).put("entryType", item.entryType).put("repeatInterval", item.repeatInterval).put("repeatWeekdays", item.repeatWeekdays).put("repeatUntil", item.repeatUntil ?: JSONObject.NULL).put("repeatCount", item.repeatCount ?: JSONObject.NULL) .put("completedOccurrences", item.completedOccurrences).put("alarmSoundUri", item.alarmSoundUri).put("alarmVibration", item.alarmVibration).put("alarmVolume", item.alarmVolume)) }
             val backup = JSONObject().put("app", "One Reminder").put("schemaVersion", 2).put("reminders", array)
             try { context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(backup.toString(2)) } } catch (_: Exception) { }
         }
@@ -75,7 +75,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                 val array = JSONObject(raw).getJSONArray("reminders")
                 for (i in 0 until array.length()) {
                     val item = array.getJSONObject(i)
-                    database.reminderDao().insert(Reminder(title = item.getString("title"), scheduledAt = item.getLong("scheduledAt"), category = item.optString("category", "Personal"), repeatRule = item.optString("repeatRule", "Never"), leadMinutes = item.optInt("leadMinutes", 0), isAlarm = item.optBoolean("isAlarm", false), notes = item.optString("notes", ""), status = item.optString("status", "Pending"), createdAt = item.optLong("createdAt", System.currentTimeMillis()), entryType = item.optString("entryType", "Reminder"), repeatInterval = item.optInt("repeatInterval", 1), repeatWeekdays = item.optString("repeatWeekdays", ""), repeatUntil = if (item.isNull("repeatUntil")) null else item.optLong("repeatUntil"), repeatCount = if (item.isNull("repeatCount")) null else item.optInt("repeatCount"), completedOccurrences = item.optInt("completedOccurrences", 0)))
+                    database.reminderDao().insert(Reminder(title = item.getString("title"), scheduledAt = item.getLong("scheduledAt"), category = item.optString("category", "Personal"), repeatRule = item.optString("repeatRule", "Never"), leadMinutes = item.optInt("leadMinutes", 0), isAlarm = item.optBoolean("isAlarm", false), notes = item.optString("notes", ""), status = item.optString("status", "Pending"), createdAt = item.optLong("createdAt", System.currentTimeMillis()), entryType = item.optString("entryType", "Reminder"), repeatInterval = item.optInt("repeatInterval", 1), repeatWeekdays = item.optString("repeatWeekdays", ""), repeatUntil = if (item.isNull("repeatUntil")) null else item.optLong("repeatUntil"), repeatCount = if (item.isNull("repeatCount")) null else item.optInt("repeatCount"), completedOccurrences = item.optInt("completedOccurrences", 0), alarmSoundUri = item.optString("alarmSoundUri", ""), alarmVibration = item.optBoolean("alarmVibration", true), alarmVolume = item.optDouble("alarmVolume", 1.0).toFloat()))
                 }
             } catch (_: Exception) { }
         }
@@ -227,6 +227,15 @@ fun OneReminderApp(database: ReminderDatabase) {
     var entryType by remember { mutableStateOf("Reminder") }
     var category by remember { mutableStateOf("Personal") }
     var alarm by remember { mutableStateOf(false) }
+    var alarmSoundUri by remember { mutableStateOf("") }
+    var alarmVibration by remember { mutableStateOf(true) }
+    var alarmVolume by remember { mutableFloatStateOf(1f) }
+    val soundPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            alarmSoundUri = uri.toString()
+        }
+    }
     var repeat by remember { mutableStateOf("Never") }
     var repeatIntervalText by remember { mutableStateOf("1") }
     var selectedWeekdays by remember { mutableStateOf(setOf(Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY)) }
@@ -317,9 +326,20 @@ fun OneReminderApp(database: ReminderDatabase) {
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(alarm, { alarm = it }); Text("Use ringing alarm") }
+            if (alarm) {
+                OutlinedButton(onClick = { soundPicker.launch(arrayOf("audio/*")) }) {
+                    Text(if (alarmSoundUri.isBlank()) "Choose alarm sound" else "Custom sound selected")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(alarmVibration, { alarmVibration = it })
+                    Text("Vibrate when ringing")
+                }
+                Text("Alarm volume " + (alarmVolume * 100).toInt() + "%", color = Ink)
+                Slider(value = alarmVolume, onValueChange = { alarmVolume = it }, valueRange = 0.1f..1f)
+            }
             OutlinedTextField(notes, { notes = it }, label = { Text("Notes (optional)") }, minLines = 2)
         }
-    }, confirmButton = { TextButton(enabled = title.isNotBlank(), onClick = { onSave(Reminder(title = title.trim(), scheduledAt = selectedAt, category = category, repeatRule = repeat, leadMinutes = lead, isAlarm = alarm, notes = notes, entryType = entryType, repeatInterval = repeatIntervalText.toIntOrNull()?.coerceIn(1, 365) ?: 1, repeatWeekdays = selectedWeekdays.sorted().joinToString(","), repeatUntil = if (repeatUntilEnabled) repeatUntil else null, repeatCount = repeatCountText.toIntOrNull()?.coerceIn(1, 9999))) }) { Text("Save") } },
+    }, confirmButton = { TextButton(enabled = title.isNotBlank(), onClick = { onSave(Reminder(title = title.trim(), scheduledAt = selectedAt, category = category, repeatRule = repeat, leadMinutes = lead, isAlarm = alarm, notes = notes, entryType = entryType, repeatInterval = repeatIntervalText.toIntOrNull()?.coerceIn(1, 365) ?: 1, repeatWeekdays = selectedWeekdays.sorted().joinToString(","), repeatUntil = if (repeatUntilEnabled) repeatUntil else null, repeatCount = repeatCountText.toIntOrNull()?.coerceIn(1, 9999), alarmSoundUri = alarmSoundUri, alarmVibration = alarmVibration, alarmVolume = alarmVolume)) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 private fun sameDay(millis: Long): Boolean {
