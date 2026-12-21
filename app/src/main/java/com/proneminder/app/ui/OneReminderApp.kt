@@ -1,0 +1,207 @@
+package com.proneminder.app.ui
+
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.proneminder.app.alarms.ReminderScheduler
+import com.proneminder.app.data.Reminder
+import com.proneminder.app.data.ReminderDatabase
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+private val Blue = Color(0xFF258BEA)
+private val Ink = Color(0xFF17324D)
+private val Muted = Color(0xFF7890A6)
+private val Canvas = Color(0xFFF7FBFF)
+
+@Composable
+fun OneReminderApp(database: ReminderDatabase) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val reminders by database.reminderDao().observeAll().collectAsState(initial = emptyList())
+    var page by remember { mutableStateOf("Home") }
+    var showCreate by remember { mutableStateOf(false) }
+    Scaffold(containerColor = Canvas, bottomBar = {
+        NavigationBar(containerColor = Color.White) {
+            listOf("Home", "Calendar", "Alarms", "Settings").forEach { item ->
+                NavigationBarItem(selected = page == item, onClick = { page = item },
+                    icon = { Icon(when(item) { "Home" -> Icons.Default.Home; "Calendar" -> Icons.Default.CalendarMonth; "Alarms" -> Icons.Default.Notifications; else -> Icons.Default.Settings }, null) },
+                    label = { Text(item) })
+            }
+        }
+    }, floatingActionButton = {
+        FloatingActionButton(onClick = { showCreate = true }, containerColor = Blue, contentColor = Color.White) { Icon(Icons.Default.Add, "Create reminder") }
+    }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
+            Spacer(Modifier.height(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("One Reminder", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text("Never miss what matters.", color = Muted, fontSize = 12.sp)
+                }
+                Icon(Icons.Default.Notifications, null, tint = Blue, modifier = Modifier.size(28.dp))
+            }
+            Spacer(Modifier.height(22.dp))
+            if (page == "Home") {
+                Text(greeting(), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date()), color = Muted)
+                Spacer(Modifier.height(18.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SummaryCard("Today", reminders.count { sameDay(it.scheduledAt) }.toString(), Modifier.weight(1f))
+                    SummaryCard("Reminders", reminders.count { !it.isAlarm && it.status == "Pending" }.toString(), Modifier.weight(1f))
+                    SummaryCard("Alarms", reminders.count { it.isAlarm && it.status == "Pending" }.toString(), Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(22.dp))
+                Card(Modifier.fillMaxWidth().clickable { showCreate = true }, colors = CardDefaults.cardColors(containerColor = Blue), shape = RoundedCornerShape(22.dp)) {
+                    Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Create New Schedule", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Text("Add a reminder, task or alarm", color = Color.White.copy(alpha = .85f), fontSize = 13.sp)
+                        }
+                        Icon(Icons.Default.Add, null, tint = Color.White, modifier = Modifier.size(30.dp))
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+                Text("Today's Agenda", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(10.dp))
+                val today = reminders.filter { sameDay(it.scheduledAt) }.sortedBy { it.scheduledAt }
+                if (today.isEmpty()) EmptyAgenda { showCreate = true } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(today, key = { it.id }) { reminder ->
+                        ReminderRow(reminder, onComplete = { scope.launch { database.reminderDao().setStatus(reminder.id, "Completed"); ReminderScheduler.cancel(context, reminder.id) } },
+                            onDelete = { scope.launch { ReminderScheduler.cancel(context, reminder.id); database.reminderDao().delete(reminder.id) } })
+                    }
+                }
+            } else {
+                Text(page, color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(12.dp))
+                val filtered = when(page) {
+                    "Alarms" -> reminders.filter { it.isAlarm }
+                    "Calendar" -> reminders
+                    else -> reminders
+                }
+                if (filtered.isEmpty()) EmptyAgenda { showCreate = true } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(filtered, key = { it.id }) { ReminderRow(it, onComplete = { scope.launch { database.reminderDao().setStatus(it.id, "Completed") } }, onDelete = { scope.launch { database.reminderDao().delete(it.id) } }) }
+                }
+                if (page == "Settings") Text("Your reminders stay on this device. Use Android Settings to manage notification and exact-alarm permissions.", color = Muted)
+            }
+        }
+    }
+    if (showCreate) CreateReminderDialog(onDismiss = { showCreate = false }, onSave = { reminder ->
+        scope.launch {
+            val id = database.reminderDao().insert(reminder)
+            ReminderScheduler.schedule(context, reminder.copy(id = id))
+        }
+        showCreate = false
+    })
+}
+
+@Composable private fun SummaryCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(14.dp)) { Text(value, color = Blue, fontSize = 23.sp, fontWeight = FontWeight.Bold); Text(label, color = Muted, fontSize = 11.sp) }
+    }
+}
+@Composable private fun EmptyAgenda(onAdd: () -> Unit) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Nothing scheduled yet", color = Ink, fontWeight = FontWeight.SemiBold)
+            Text("Add your first reminder to get started.", color = Muted, fontSize = 13.sp)
+            TextButton(onClick = onAdd) { Text("Create schedule", color = Blue) }
+        }
+    }
+}
+@Composable private fun ReminderRow(reminder: Reminder, onComplete: () -> Unit, onDelete: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(reminder.title, color = Ink, fontWeight = FontWeight.SemiBold)
+                Text(SimpleDateFormat("EEE, d MMM • h:mm a", Locale.getDefault()).format(Date(reminder.scheduledAt)), color = Muted, fontSize = 12.sp)
+                Text(if (reminder.isAlarm) "Alarm • " + reminder.status else reminder.category + " • " + reminder.status, color = Blue, fontSize = 11.sp)
+            }
+            IconButton(onClick = onComplete) { Icon(Icons.Default.CheckCircle, "Complete", tint = Color(0xFF2EAA78)) }
+            TextButton(onClick = onDelete) { Text("Delete", color = Muted) }
+        }
+    }
+}
+@Composable private fun CreateReminderDialog(onDismiss: () -> Unit, onSave: (Reminder) -> Unit) {
+    val context = LocalContext.current
+    var title by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("Personal") }
+    var alarm by remember { mutableStateOf(false) }
+    var repeat by remember { mutableStateOf("Never") }
+    var lead by remember { mutableIntStateOf(0) }
+    var notes by remember { mutableStateOf("") }
+    val cal = remember { Calendar.getInstance().apply { add(Calendar.MINUTE, 10); set(Calendar.SECOND, 0) } }
+    var selectedAt by remember { mutableLongStateOf(cal.timeInMillis) }
+    val dateText = SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(selectedAt))
+    val timeText = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(selectedAt))
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("New schedule") }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            OutlinedTextField(title, { title = it }, label = { Text("What do you need to remember?") }, singleLine = true)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    val c = Calendar.getInstance().apply { timeInMillis = selectedAt }
+                    DatePickerDialog(context, { _, y, m, d -> c.set(y,m,d); selectedAt = c.timeInMillis }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
+                }) { Text(dateText, fontSize = 11.sp) }
+                OutlinedButton(onClick = {
+                    val c = Calendar.getInstance().apply { timeInMillis = selectedAt }
+                    TimePickerDialog(context, { _, h, min -> c.set(Calendar.HOUR_OF_DAY,h); c.set(Calendar.MINUTE,min); selectedAt = c.timeInMillis }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), false).show()
+                }) { Text(timeText, fontSize = 11.sp) }
+            }
+            Text("Category", color = Ink, fontWeight = FontWeight.Medium)
+            var categoryExpanded by remember { mutableStateOf(false) }
+            Box {
+                OutlinedButton(onClick = { categoryExpanded = true }) { Text(category) }
+                DropdownMenu(categoryExpanded, { categoryExpanded = false }) {
+                    listOf("Personal","Work","Family","Health","Finance","Travel").forEach { DropdownMenuItem(text = { Text(it) }, onClick = { category = it; categoryExpanded = false }) }
+                }
+            }
+            var repeatExpanded by remember { mutableStateOf(false) }
+            Box {
+                OutlinedButton(onClick = { repeatExpanded = true }) { Text("Repeat: $repeat") }
+                DropdownMenu(repeatExpanded, { repeatExpanded = false }) {
+                    listOf("Never","Daily","Weekdays","Weekly","Monthly","Yearly").forEach { DropdownMenuItem(text = { Text(it) }, onClick = { repeat = it; repeatExpanded = false }) }
+                }
+            }
+            var leadExpanded by remember { mutableStateOf(false) }
+            Box {
+                OutlinedButton(onClick = { leadExpanded = true }) { Text("Alert: " + when(lead) { 0 -> "At time"; 5 -> "5 min before"; 10 -> "10 min before"; 30 -> "30 min before"; 60 -> "1 hour before"; 1440 -> "1 day before"; else -> "At time" }) }
+                DropdownMenu(leadExpanded, { leadExpanded = false }) {
+                    listOf(0,5,10,30,60,1440).forEach { n -> DropdownMenuItem(text = { Text(if(n==0) "At scheduled time" else if(n==1440) "1 day before" else if(n==60) "1 hour before" else "$n minutes before") }, onClick = { lead = n; leadExpanded = false }) }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(alarm, { alarm = it }); Text("Use ringing alarm") }
+            OutlinedTextField(notes, { notes = it }, label = { Text("Notes (optional)") }, minLines = 2)
+        }
+    }, confirmButton = { TextButton(enabled = title.isNotBlank(), onClick = { onSave(Reminder(title = title.trim(), scheduledAt = selectedAt, category = category, repeatRule = repeat, leadMinutes = lead, isAlarm = alarm, notes = notes)) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+}
+private fun sameDay(millis: Long): Boolean {
+    val a = Calendar.getInstance().apply { timeInMillis = millis }
+    val b = Calendar.getInstance()
+    return a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
+}
+private fun greeting() = when(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" }
