@@ -25,7 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.proneminder.app.alarms.ReminderReceiver
+import com.pronereminder.app.alarms.ReminderReceiver
 import java.util.Calendar
 
 class RingingActivity : ComponentActivity() {
