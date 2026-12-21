@@ -27,14 +27,50 @@ object RecurrenceEngine {
             }
             "Weekly" -> calendar.add(Calendar.WEEK_OF_YEAR, interval)
             "Selected weekdays" -> {
-                val selected = reminder.repeatWeekdays.split(",").mapNotNull { it.toIntOrNull() }.toSet()
+                val selected = reminder.repeatWeekdays.split(",")
+                    .mapNotNull { it.toIntOrNull() }
+                    .filter { it in Calendar.SUNDAY..Calendar.SATURDAY }
+                    .toSet()
                 if (selected.isEmpty()) return null
-                var attempts = 0
-                do {
-                    calendar.add(Calendar.DAY_OF_YEAR, 1)
-                    attempts++
-                } while (calendar.get(Calendar.DAY_OF_WEEK) !in selected && attempts <= 14 * interval)
-                if (calendar.get(Calendar.DAY_OF_WEEK) !in selected) return null
+
+                // Anchor the interval to the Monday-starting week containing the
+                // original occurrence. Selected days repeat only in every Nth week.
+                val anchor = Calendar.getInstance().apply {
+                    timeInMillis = reminder.scheduledAt
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                    set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+                }
+                val anchorDay = anchor.timeInMillis
+                var found: Long? = null
+                val candidate = Calendar.getInstance().apply {
+                    timeInMillis = reminder.scheduledAt
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                val maxDays = 7 * interval + 7
+                for (offset in 1..maxDays) {
+                    candidate.timeInMillis = reminder.scheduledAt
+                    candidate.add(Calendar.DAY_OF_YEAR, offset)
+                    val candidateWeek = Calendar.getInstance().apply {
+                        timeInMillis = candidate.timeInMillis
+                        set(Calendar.HOUR_OF_DAY, 0)
+                        set(Calendar.MINUTE, 0)
+                        set(Calendar.SECOND, 0)
+                        set(Calendar.MILLISECOND, 0)
+                        set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+                    }.timeInMillis
+                    val weeksFromAnchor = ((candidateWeek - anchorDay) / (7L * 24 * 60 * 60 * 1000)).toInt()
+                    if (weeksFromAnchor >= 0 && weeksFromAnchor % interval == 0 &&
+                        candidate.get(Calendar.DAY_OF_WEEK) in selected) {
+                        found = candidate.timeInMillis
+                        break
+                    }
+                }
+                if (found == null) return null
+                calendar.timeInMillis = found
             }
             "Monthly" -> {
                 val day = calendar.get(Calendar.DAY_OF_MONTH)
