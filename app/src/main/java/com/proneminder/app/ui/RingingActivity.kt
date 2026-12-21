@@ -6,6 +6,10 @@ import android.content.Context
 import android.content.Intent
 import android.media.Ringtone
 import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Vibrator
+import android.os.VibrationEffect
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -31,9 +35,22 @@ class RingingActivity : ComponentActivity() {
         val title = intent.getStringExtra("title") ?: "One Reminder"
         val id = intent.getLongExtra("id", System.currentTimeMillis())
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val configuredSound = intent.getStringExtra("soundUri").orEmpty()
+        val uri = configuredSound.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         ringtone = RingtoneManager.getRingtone(this, uri)
-        ringtone?.play()
+        ringtone?.let { tone ->
+            if (Build.VERSION.SDK_INT >= 28) tone.volume = intent.getFloatExtra("volume", 1.0f).coerceIn(0f, 1f)
+            tone.play()
+        }
+        if (intent.getBooleanExtra("vibration", true)) {
+            val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            if (vibrator.hasVibrator()) {
+                if (Build.VERSION.SDK_INT >= 26) vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 500, 500), 0))
+                else vibrator.vibrate(longArrayOf(0, 500, 500), 0)
+            }
+        }
         setContent {
             var snooze by remember { mutableIntStateOf(5) }
             MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF258BEA))) {
@@ -58,13 +75,13 @@ class RingingActivity : ComponentActivity() {
         }
     }
     private fun scheduleSnooze(id: Long, title: String, minutes: Int) {
-        val intent = Intent(this, ReminderReceiver::class.java).putExtra("id", id).putExtra("title", title).putExtra("alarm", true)
+        val intent = Intent(this, ReminderReceiver::class.java).putExtra("id", id).putExtra("title", title).putExtra("alarm", true).putExtra("soundUri", this.intent.getStringExtra("soundUri")).putExtra("vibration", this.intent.getBooleanExtra("vibration", true)).putExtra("volume", this.intent.getFloatExtra("volume", 1.0f))
         val pending = PendingIntent.getBroadcast(this, id.toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val at = System.currentTimeMillis() + minutes * 60_000L
         val manager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
         if (android.os.Build.VERSION.SDK_INT >= 31 && !manager.canScheduleExactAlarms()) manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
         else manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
     }
-    private fun finishRinging() { ringtone?.stop(); NotificationManagerCompat.from(this).cancel(intent.getLongExtra("id", 0L).toInt()); finish() }
+    private fun finishRinging() { ringtone?.stop(); (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).cancel(); NotificationManagerCompat.from(this).cancel(intent.getLongExtra("id", 0L).toInt()); finish() }
     override fun onDestroy() { ringtone?.stop(); super.onDestroy() }
 }
