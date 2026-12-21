@@ -30,27 +30,42 @@ object QuickAddParser {
         var title = raw
         var repeatRule = "Never"
         var repeatWeekdays = ""
+        var relativeTimeApplied = false
 
-        when {
-            Regex("\\btomorrow\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> {
-                cal.add(Calendar.DAY_OF_YEAR, 1)
-                cal.set(Calendar.HOUR_OF_DAY, 9)
-                cal.set(Calendar.MINUTE, 0)
-                title = title.replace(Regex("\\btomorrow\\b", RegexOption.IGNORE_CASE), "")
-            }
-            Regex("\\btoday\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> {
-                cal.set(Calendar.HOUR_OF_DAY, 18)
-                cal.set(Calendar.MINUTE, 0)
-                title = title.replace(Regex("\\btoday\\b", RegexOption.IGNORE_CASE), "")
-            }
-            else -> {
-                val relative = Regex("\\b(?:in|after)\\s+(\\d{1,3})\\s+days?\\b", RegexOption.IGNORE_CASE).find(raw)
-                if (relative != null) {
-                    cal.add(Calendar.DAY_OF_YEAR, relative.groupValues[1].toInt().coerceIn(0, 365))
+        // Relative durations are handled before calendar-day phrases.
+        val relativeDuration = Regex(
+            "\\b(?:in|after)\\s+(\\d{1,3})\\s+(minutes?|mins?|hours?|hrs?|days?)\\b",
+            RegexOption.IGNORE_CASE
+        ).find(raw)
+        if (relativeDuration != null) {
+            val amount = relativeDuration.groupValues[1].toIntOrNull()?.coerceIn(1, 1000) ?: 1
+            when (relativeDuration.groupValues[2].lowercase(Locale.ROOT)) {
+                "minute", "minutes", "min", "mins" -> cal.add(Calendar.MINUTE, amount)
+                "hour", "hours", "hr", "hrs" -> cal.add(Calendar.HOUR_OF_DAY, amount)
+                else -> {
+                    cal.add(Calendar.DAY_OF_YEAR, amount.coerceAtMost(365))
                     cal.set(Calendar.HOUR_OF_DAY, 9)
                     cal.set(Calendar.MINUTE, 0)
-                    title = title.replace(relative.value, "", ignoreCase = true)
-                } else {
+                }
+            }
+            title = title.replace(relativeDuration.value, "", ignoreCase = true)
+            relativeTimeApplied = true
+        }
+
+        if (!relativeTimeApplied) {
+            when {
+                Regex("\\btomorrow\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> {
+                    cal.add(Calendar.DAY_OF_YEAR, 1)
+                    cal.set(Calendar.HOUR_OF_DAY, 9)
+                    cal.set(Calendar.MINUTE, 0)
+                    title = title.replace(Regex("\\btomorrow\\b", RegexOption.IGNORE_CASE), "")
+                }
+                Regex("\\btoday\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> {
+                    cal.set(Calendar.HOUR_OF_DAY, 18)
+                    cal.set(Calendar.MINUTE, 0)
+                    title = title.replace(Regex("\\btoday\\b", RegexOption.IGNORE_CASE), "")
+                }
+                else -> {
                     val dayMatch = weekdays.firstOrNull { (name, _) ->
                         Regex("\\b(?:next|on)\\s+$name\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw)
                     }
@@ -64,7 +79,7 @@ object QuickAddParser {
                         cal.set(Calendar.HOUR_OF_DAY, 9)
                         cal.set(Calendar.MINUTE, 0)
                         title = title.replace(
-                            Regex("\\b(?:next|on)\\s+" + dayMatch.first + "\\b", RegexOption.IGNORE_CASE), ""
+                            Regex("\\b(?:next|on)\\s+$name\\b", RegexOption.IGNORE_CASE), ""
                         )
                     }
                 }
@@ -117,6 +132,32 @@ object QuickAddParser {
                 cal.set(Calendar.HOUR_OF_DAY, twentyFourHour.groupValues[1].toInt())
                 cal.set(Calendar.MINUTE, twentyFourHour.groupValues[2].toInt())
                 title = title.replace(twentyFourHour.value, "", ignoreCase = true)
+            }
+            Regex("\\bnoon\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> {
+                cal.set(Calendar.HOUR_OF_DAY, 12)
+                cal.set(Calendar.MINUTE, 0)
+                title = title.replace(Regex("\\bnoon\\b", RegexOption.IGNORE_CASE), "")
+            }
+            Regex("\\bmidnight\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> {
+                cal.add(Calendar.DAY_OF_YEAR, if (cal.get(Calendar.HOUR_OF_DAY) >= 12) 1 else 0)
+                cal.set(Calendar.HOUR_OF_DAY, 0)
+                cal.set(Calendar.MINUTE, 0)
+                title = title.replace(Regex("\\bmidnight\\b", RegexOption.IGNORE_CASE), "")
+            }
+            Regex("\\btonight\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> {
+                cal.set(Calendar.HOUR_OF_DAY, 20)
+                cal.set(Calendar.MINUTE, 0)
+                title = title.replace(Regex("\\btonight\\b", RegexOption.IGNORE_CASE), "")
+            }
+            Regex("\\bthis afternoon\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> {
+                cal.set(Calendar.HOUR_OF_DAY, 15)
+                cal.set(Calendar.MINUTE, 0)
+                title = title.replace(Regex("\\bthis afternoon\\b", RegexOption.IGNORE_CASE), "")
+            }
+            Regex("\\bthis evening\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> {
+                cal.set(Calendar.HOUR_OF_DAY, 18)
+                cal.set(Calendar.MINUTE, 0)
+                title = title.replace(Regex("\\bthis evening\\b", RegexOption.IGNORE_CASE), "")
             }
         }
 
