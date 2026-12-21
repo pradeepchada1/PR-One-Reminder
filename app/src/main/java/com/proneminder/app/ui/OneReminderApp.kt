@@ -275,12 +275,14 @@ fun OneReminderApp(database: ReminderDatabase) {
                 }
             }
             if (repeat != "Never") {
-                OutlinedTextField(
-                    value = repeatIntervalText,
-                    onValueChange = { repeatIntervalText = it.filter(Char::isDigit).take(3) },
-                    label = { Text(if (repeat == "Weekly") "Repeat every N weeks" else if (repeat == "Monthly") "Repeat every N months" else if (repeat == "Yearly") "Repeat every N years" else "Repeat interval") },
-                    singleLine = true
-                )
+                if (repeat != "Selected weekdays") {
+                    OutlinedTextField(
+                        value = repeatIntervalText,
+                        onValueChange = { repeatIntervalText = it.filter(Char::isDigit).take(3) },
+                        label = { Text(if (repeat == "Weekly") "Repeat every N weeks" else if (repeat == "Monthly") "Repeat every N months" else if (repeat == "Yearly") "Repeat every N years" else "Repeat interval") },
+                        singleLine = true
+                    )
+                }
                 if (repeat == "Selected weekdays") {
                     Text("Repeat on", color = Ink, fontWeight = FontWeight.Medium)
                     val weekdayLabels = listOf("Sun" to Calendar.SUNDAY, "Mon" to Calendar.MONDAY, "Tue" to Calendar.TUESDAY, "Wed" to Calendar.WEDNESDAY, "Thu" to Calendar.THURSDAY, "Fri" to Calendar.FRIDAY, "Sat" to Calendar.SATURDAY)
