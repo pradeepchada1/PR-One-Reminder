@@ -38,6 +38,7 @@ import com.proneminder.app.alarms.ReminderScheduler
 import com.proneminder.app.data.Reminder
 import com.proneminder.app.data.ReminderDatabase
 import com.proneminder.app.util.QuickAddParser
+import com.proneminder.app.util.RecurrenceEngine
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -54,6 +55,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val reminders by database.reminderDao().observeAll().collectAsState(initial = emptyList())
+    LaunchedEffect(Unit) { database.reminderDao().markOneTimeOverdue(System.currentTimeMillis()) }
     var page by remember { mutableStateOf("Home") }
     var showCreate by remember { mutableStateOf(false) }
     var quickText by remember { mutableStateOf("") }
@@ -84,9 +86,9 @@ fun OneReminderApp(database: ReminderDatabase) {
     }
     Scaffold(containerColor = Canvas, bottomBar = {
         NavigationBar(containerColor = Color.White) {
-            listOf("Home", "Calendar", "Alarms", "Settings").forEach { item ->
+            listOf("Home", "Calendar", "Tasks", "History", "Alarms", "Settings").forEach { item ->
                 NavigationBarItem(selected = page == item, onClick = { page = item },
-                    icon = { Icon(when(item) { "Home" -> Icons.Default.Home; "Calendar" -> Icons.Default.CalendarMonth; "Alarms" -> Icons.Default.Notifications; else -> Icons.Default.Settings }, null) },
+                    icon = { Icon(when(item) { "Home" -> Icons.Default.Home; "Calendar" -> Icons.Default.CalendarMonth; "Alarms" -> Icons.Default.Notifications; "Tasks" -> Icons.Default.CheckCircle; "History" -> Icons.Default.CalendarMonth; else -> Icons.Default.Settings }, null) },
                     label = { Text(item) })
             }
         }
@@ -152,6 +154,19 @@ fun OneReminderApp(database: ReminderDatabase) {
                 CalendarPage(reminders = reminders, onAdd = { showCreate = true },
                     onComplete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); if (item.repeatRule == "Never") database.reminderDao().setStatus(item.id, "Completed") else { val updated = item.copy(scheduledAt = nextRepeatTime(item), status = "Pending"); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } } },
                     onDelete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } })
+            } else if (page == "Tasks") {
+                Text("Tasks", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                val tasks = reminders.filter { it.entryType == "Task" && it.status == "Pending" }.sortedBy { it.scheduledAt }
+                Spacer(Modifier.height(12.dp))
+                if (tasks.isEmpty()) EmptyAgenda { showCreate = true } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(tasks, key = { it.id }) { task -> ReminderRow(task, onComplete = { scope.launch { database.reminderDao().setStatus(task.id, "Completed") } }, onDelete = { scope.launch { database.reminderDao().delete(task.id) } }) }
+                }
+            } else if (page == "History") {
+                Text("Completed & Missed", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                val history = reminders.filter { it.status == "Completed" || it.status == "Overdue" }.sortedByDescending { it.scheduledAt }
+                Spacer(Modifier.height(12.dp))
+                if (history.isEmpty()) Text("Completed and missed items will appear here.", color = Muted)
+                else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) { items(history, key = { it.id }) { item -> ReminderRow(item, onComplete = { scope.launch { database.reminderDao().setStatus(item.id, "Completed") } }, onDelete = { scope.launch { database.reminderDao().delete(item.id) } }) } }
             } else if (page == "Settings") {
                 SettingsPage(onExport = { exportLauncher.launch("one-reminder-backup.json") }, onImport = { importLauncher.launch(arrayOf("application/json")) })
             } else {
@@ -209,6 +224,7 @@ fun OneReminderApp(database: ReminderDatabase) {
 @Composable private fun CreateReminderDialog(onDismiss: () -> Unit, onSave: (Reminder) -> Unit) {
     val context = LocalContext.current
     var title by remember { mutableStateOf("") }
+    var entryType by remember { mutableStateOf("Reminder") }
     var category by remember { mutableStateOf("Personal") }
     var alarm by remember { mutableStateOf(false) }
     var repeat by remember { mutableStateOf("Never") }
@@ -221,6 +237,13 @@ fun OneReminderApp(database: ReminderDatabase) {
     AlertDialog(onDismissRequest = onDismiss, title = { Text("New schedule") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             OutlinedTextField(title, { title = it }, label = { Text("What do you need to remember?") }, singleLine = true)
+            var typeExpanded by remember { mutableStateOf(false) }
+            Box {
+                OutlinedButton(onClick = { typeExpanded = true }) { Text("Type: $entryType") }
+                DropdownMenu(typeExpanded, { typeExpanded = false }) {
+                    listOf("Reminder", "Task").forEach { DropdownMenuItem(text = { Text(it) }, onClick = { entryType = it; typeExpanded = false }) }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
                     val c = Calendar.getInstance().apply { timeInMillis = selectedAt }
@@ -256,7 +279,7 @@ fun OneReminderApp(database: ReminderDatabase) {
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(alarm, { alarm = it }); Text("Use ringing alarm") }
             OutlinedTextField(notes, { notes = it }, label = { Text("Notes (optional)") }, minLines = 2)
         }
-    }, confirmButton = { TextButton(enabled = title.isNotBlank(), onClick = { onSave(Reminder(title = title.trim(), scheduledAt = selectedAt, category = category, repeatRule = repeat, leadMinutes = lead, isAlarm = alarm, notes = notes)) }) { Text("Save") } },
+    }, confirmButton = { TextButton(enabled = title.isNotBlank(), onClick = { onSave(Reminder(title = title.trim(), scheduledAt = selectedAt, category = category, repeatRule = repeat, leadMinutes = lead, isAlarm = alarm, notes = notes, entryType = entryType)) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 private fun sameDay(millis: Long): Boolean {
@@ -266,7 +289,10 @@ private fun sameDay(millis: Long): Boolean {
 }
 private fun greeting() = when(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" }
 
-private fun nextRepeatTime(reminder: Reminder): Long {
+private fun nextRepeatTime(reminder: Reminder): Long? = RecurrenceEngine.next(reminder)
+
+/*
+private fun legacyNextRepeatTime(reminder: Reminder): Long {
     val c = Calendar.getInstance().apply { timeInMillis = reminder.scheduledAt }
     when (reminder.repeatRule) {
         "Daily" -> c.add(Calendar.DAY_OF_YEAR, 1)
@@ -278,6 +304,7 @@ private fun nextRepeatTime(reminder: Reminder): Long {
     }
     return c.timeInMillis
 }
+*/
 
 @Composable private fun CalendarPage(reminders: List<Reminder>, onAdd: () -> Unit, onComplete: (Reminder) -> Unit, onDelete: (Reminder) -> Unit) {
     var monthOffset by remember { mutableIntStateOf(0) }
