@@ -55,7 +55,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val reminders by database.reminderDao().observeAll().collectAsState(initial = emptyList())
-    LaunchedEffect(Unit) { database.reminderDao().markOneTimeOverdue(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { val now = System.currentTimeMillis(); database.reminderDao().markOneTimeOverdue(now); database.reminderDao().pendingAfter(now).forEach { ReminderScheduler.schedule(context, it) } }
     var page by remember { mutableStateOf("Home") }
     var showCreate by remember { mutableStateOf(false) }
     var quickText by remember { mutableStateOf("") }
