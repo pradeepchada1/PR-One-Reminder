@@ -321,11 +321,21 @@ fun OneReminderApp(database: ReminderDatabase) {
                 }
             }
             if (repeat != "Never") {
-                if (repeat != "Selected weekdays") {
+                if (repeat != "Never") {
                     OutlinedTextField(
                         value = repeatIntervalText,
                         onValueChange = { repeatIntervalText = it.filter(Char::isDigit).take(3) },
-                        label = { Text(if (repeat == "Weekly") "Repeat every N weeks" else if (repeat == "Monthly") "Repeat every N months" else if (repeat == "Yearly") "Repeat every N years" else "Repeat interval") },
+                        label = { Text(
+                            when (repeat) {
+                                "Daily" -> "Repeat every N days"
+                                "Weekdays" -> "Repeat every N working days"
+                                "Weekly" -> "Repeat every N weeks"
+                                "Selected weekdays" -> "Repeat selected days every N weeks"
+                                "Monthly" -> "Repeat every N months"
+                                "Yearly" -> "Repeat every N years"
+                                else -> "Custom interval (days)"
+                            }
+                        ) },
                         singleLine = true
                     )
                 }
