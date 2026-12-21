@@ -5,10 +5,10 @@ plugins {
     id("com.google.devtools.ksp")
 }
 android {
-    namespace = "com.proneminder.app"
+    namespace = "com.pronereminder.app"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.proneminder.app"
+        applicationId = "com.pronereminder.app"
         minSdk = 23
         targetSdk = 35
         versionCode = 1
