@@ -27,12 +27,14 @@ class ReminderReceiver : BroadcastReceiver() {
                     val reminder = dao.getById(id) ?: return@launch
                     when (action) {
                         ACTION_SNOOZE -> {
-                            val snoozed = reminder.copy(
-                                scheduledAt = System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L,
-                                status = "Pending"
-                            )
-                            dao.update(snoozed)
-                            ReminderScheduler.schedule(context, snoozed)
+                            if (reminder.status == "Pending" || reminder.status == "Overdue") {
+                                val snoozed = reminder.copy(
+                                    scheduledAt = System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L + reminder.leadMinutes * 60_000L,
+                                    status = "Pending"
+                                )
+                                dao.update(snoozed)
+                                ReminderScheduler.schedule(context, snoozed)
+                            }
                         }
                         ACTION_DISMISS, ACTION_COMPLETE -> {
                             ReminderScheduler.cancel(context, id)
@@ -40,6 +42,13 @@ class ReminderReceiver : BroadcastReceiver() {
                         }
                     }
                     NotificationManagerCompat.from(context).cancel(id.toInt())
+                    if (action == ACTION_SNOOZE || action == ACTION_DISMISS) {
+                        val stop = Intent(context, RingingActivity::class.java)
+                            .setAction(RingingActivity.ACTION_STOP_RINGING)
+                            .putExtra("id", id)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        try { context.startActivity(stop) } catch (_: Exception) { }
+                    }
                 } finally {
                     pending.finish()
                 }
