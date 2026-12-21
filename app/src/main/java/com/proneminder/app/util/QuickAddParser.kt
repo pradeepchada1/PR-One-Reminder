@@ -4,39 +4,133 @@ import com.pronereminder.app.data.Reminder
 import java.util.Calendar
 import java.util.Locale
 
+/**
+ * Offline-first natural language parser for common reminder phrases.
+ * Parsed reminders are previewed before they are saved.
+ */
 object QuickAddParser {
-    // Understands simple local phrases such as "tomorrow 9 am bank visit" and "today at 18:30 dentist".
-    // Ambiguous phrases are deliberately not guessed; callers should ask the user to review the result.
+    private val weekdays = listOf(
+        "monday" to Calendar.MONDAY,
+        "tuesday" to Calendar.TUESDAY,
+        "wednesday" to Calendar.WEDNESDAY,
+        "thursday" to Calendar.THURSDAY,
+        "friday" to Calendar.FRIDAY,
+        "saturday" to Calendar.SATURDAY,
+        "sunday" to Calendar.SUNDAY
+    )
+
     fun parse(input: String): Reminder? {
         val raw = input.trim()
         if (raw.isBlank()) return null
-        val cal = Calendar.getInstance().apply { add(Calendar.MINUTE, 10); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
-        val lower = raw.lowercase(Locale.ROOT)
-        if (Regex("\\btomorrow\\b").containsMatchIn(lower)) {
-            cal.add(Calendar.DAY_OF_YEAR, 1)
-            cal.set(Calendar.HOUR_OF_DAY, 9); cal.set(Calendar.MINUTE, 0)
-        } else if (Regex("\\btoday\\b").containsMatchIn(lower)) {
-            cal.set(Calendar.HOUR_OF_DAY, 18); cal.set(Calendar.MINUTE, 0)
-        }
-        val time = Regex("\\b(?:at\\s*)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?\\b", RegexOption.IGNORE_CASE)
-            .findAll(raw).lastOrNull()
-        if (time != null) {
-            var hour = time.groupValues[1].toIntOrNull() ?: 9
-            val minute = time.groupValues[2].toIntOrNull() ?: 0
-            val meridiem = time.groupValues[3].lowercase(Locale.ROOT)
-            if (meridiem == "pm" && hour < 12) hour += 12
-            if (meridiem == "am" && hour == 12) hour = 0
-            if (hour in 0..23 && minute in 0..59) {
-                cal.set(Calendar.HOUR_OF_DAY, hour); cal.set(Calendar.MINUTE, minute)
-            }
+        val cal = Calendar.getInstance().apply {
+            add(Calendar.MINUTE, 10)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
         }
         var title = raw
-            .replace(Regex("\\btomorrow\\b", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("\\btoday\\b", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("\\bat\\s*\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?\\b", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("\\b\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)\\b", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("\\s+"), " ").trim(' ', ',', '-')
+        var repeatRule = "Never"
+        var repeatWeekdays = ""
+
+        when {
+            Regex("\\btomorrow\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> {
+                cal.add(Calendar.DAY_OF_YEAR, 1)
+                cal.set(Calendar.HOUR_OF_DAY, 9)
+                cal.set(Calendar.MINUTE, 0)
+                title = title.replace(Regex("\\btomorrow\\b", RegexOption.IGNORE_CASE), "")
+            }
+            Regex("\\btoday\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> {
+                cal.set(Calendar.HOUR_OF_DAY, 18)
+                cal.set(Calendar.MINUTE, 0)
+                title = title.replace(Regex("\\btoday\\b", RegexOption.IGNORE_CASE), "")
+            }
+            else -> {
+                val relative = Regex("\\b(?:in|after)\\s+(\\d{1,3})\\s+days?\\b", RegexOption.IGNORE_CASE).find(raw)
+                if (relative != null) {
+                    cal.add(Calendar.DAY_OF_YEAR, relative.groupValues[1].toInt().coerceIn(0, 365))
+                    cal.set(Calendar.HOUR_OF_DAY, 9)
+                    cal.set(Calendar.MINUTE, 0)
+                    title = title.replace(relative.value, "", ignoreCase = true)
+                } else {
+                    val dayMatch = weekdays.firstOrNull { (name, _) ->
+                        Regex("\\b(?:next|on)\\s+$name\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw)
+                    }
+                    if (dayMatch != null) {
+                        val target = dayMatch.second
+                        var daysAhead = (target - cal.get(Calendar.DAY_OF_WEEK) + 7) % 7
+                        val isNext = Regex("\\bnext\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw)
+                        if (daysAhead == 0) daysAhead = 7
+                        if (isNext && daysAhead < 7) daysAhead += 7
+                        cal.add(Calendar.DAY_OF_YEAR, daysAhead)
+                        cal.set(Calendar.HOUR_OF_DAY, 9)
+                        cal.set(Calendar.MINUTE, 0)
+                        title = title.replace(
+                            Regex("\\b(?:next|on)\\s+" + dayMatch.first + "\\b", RegexOption.IGNORE_CASE), ""
+                        )
+                    }
+                }
+            }
+        }
+
+        when {
+            Regex("\\b(?:every day|daily)\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> {
+                repeatRule = "Daily"
+                title = title.replace(Regex("\\b(?:every day|daily)\\b", RegexOption.IGNORE_CASE), "")
+            }
+            Regex("\\b(?:every weekday|weekdays)\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> {
+                repeatRule = "Weekdays"
+                title = title.replace(Regex("\\b(?:every weekday|weekdays)\\b", RegexOption.IGNORE_CASE), "")
+            }
+            Regex("\\b(?:every week|weekly)\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw) -> {
+                repeatRule = "Weekly"
+                title = title.replace(Regex("\\b(?:every week|weekly)\\b", RegexOption.IGNORE_CASE), "")
+            }
+            else -> {
+                val recurringDays = weekdays.filter { (name, _) ->
+                    Regex("\\bevery\\s+$name\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw)
+                }
+                if (recurringDays.isNotEmpty()) {
+                    repeatRule = "Selected weekdays"
+                    repeatWeekdays = recurringDays.map { it.second }.sorted().joinToString(",")
+                    recurringDays.forEach { (name, _) ->
+                        title = title.replace(Regex("\\bevery\\s+$name\\b", RegexOption.IGNORE_CASE), "")
+                    }
+                }
+            }
+        }
+
+        val twelveHour = Regex("\\b(?:at\\s*)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)\\b", RegexOption.IGNORE_CASE).find(raw)
+        val twentyFourHour = Regex("\\b(?:at\\s*)?([01]?\\d|2[0-3]):([0-5]\\d)\\b").find(raw)
+        when {
+            twelveHour != null -> {
+                var hour = twelveHour.groupValues[1].toIntOrNull() ?: 9
+                val minute = twelveHour.groupValues[2].toIntOrNull() ?: 0
+                val suffix = twelveHour.groupValues[3].lowercase(Locale.ROOT)
+                if (suffix == "pm" && hour < 12) hour += 12
+                if (suffix == "am" && hour == 12) hour = 0
+                if (hour in 0..23 && minute in 0..59) {
+                    cal.set(Calendar.HOUR_OF_DAY, hour)
+                    cal.set(Calendar.MINUTE, minute)
+                }
+                title = title.replace(twelveHour.value, "", ignoreCase = true)
+            }
+            twentyFourHour != null -> {
+                cal.set(Calendar.HOUR_OF_DAY, twentyFourHour.groupValues[1].toInt())
+                cal.set(Calendar.MINUTE, twentyFourHour.groupValues[2].toInt())
+                title = title.replace(twentyFourHour.value, "", ignoreCase = true)
+            }
+        }
+
+        title = title
+            .replace(Regex("\\b(?:remind me to|remind me|please)\\b", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s+"), " ")
+            .trim(' ', ',', '-', '.', ':')
         if (title.isBlank()) title = raw
-        return Reminder(title = title, scheduledAt = cal.timeInMillis)
+
+        return Reminder(
+            title = title,
+            scheduledAt = cal.timeInMillis,
+            repeatRule = repeatRule,
+            repeatWeekdays = repeatWeekdays
+        )
     }
 }
