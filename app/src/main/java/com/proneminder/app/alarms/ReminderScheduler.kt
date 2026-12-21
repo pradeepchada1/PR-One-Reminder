@@ -1,0 +1,29 @@
+package com.proneminder.app.alarms
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import com.proneminder.app.data.Reminder
+
+object ReminderScheduler {
+    fun schedule(context: Context, reminder: Reminder) {
+        val triggerAt = reminder.scheduledAt - reminder.leadMinutes * 60_000L
+        if (triggerAt <= System.currentTimeMillis()) return
+        val alarmManager = context.getSystemService(AlarmManager::class.java)
+        val intent = Intent(context, ReminderReceiver::class.java).putExtra("id", reminder.id).putExtra("title", reminder.title).putExtra("alarm", reminder.isAlarm)
+        val pending = PendingIntent.getBroadcast(context, reminder.id.toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        if (Build.VERSION.SDK_INT >= 31 && !alarmManager.canScheduleExactAlarms()) {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+        } else {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+        }
+    }
+    fun cancel(context: Context, id: Long) {
+        val intent = Intent(context, ReminderReceiver::class.java)
+        val pending = PendingIntent.getBroadcast(context, id.toInt(), intent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE) ?: return
+        context.getSystemService(AlarmManager::class.java).cancel(pending)
+        pending.cancel()
+    }
+}
