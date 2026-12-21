@@ -8,17 +8,30 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.proneminder.app.MainActivity
 import com.proneminder.app.R
+import com.proneminder.app.ui.RingingActivity
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         NotificationHelper.createChannel(context)
         val id = intent.getLongExtra("id", System.currentTimeMillis())
         val title = intent.getStringExtra("title") ?: "Your reminder"
-        val open = PendingIntent.getActivity(context, id.toInt(), Intent(context, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val isAlarm = intent.getBooleanExtra("alarm", false)
+        val destination = if (isAlarm) Intent(context, RingingActivity::class.java) else Intent(context, MainActivity::class.java)
+        destination.putExtra("id", id).putExtra("title", title)
+        val open = PendingIntent.getActivity(context, id.toInt(), destination, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, NotificationHelper.CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_one_reminder).setContentTitle(title)
-            .setContentText("It's time. Never miss what matters.")
-            .setPriority(NotificationCompat.PRIORITY_MAX).setAutoCancel(true).setContentIntent(open).build()
+            .setSmallIcon(R.drawable.ic_one_reminder)
+            .setContentTitle(title)
+            .setContentText(if (isAlarm) "Alarm is ringing" else "It's time. Never miss what matters.")
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(if (isAlarm) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(!isAlarm)
+            .setContentIntent(open)
+            .setFullScreenIntent(if (isAlarm) open else null, isAlarm)
+            .build()
         try { NotificationManagerCompat.from(context).notify(id.toInt(), notification) } catch (_: SecurityException) { }
+        if (isAlarm) {
+            try { context.startActivity(destination.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (_: Exception) { }
+        }
     }
 }
