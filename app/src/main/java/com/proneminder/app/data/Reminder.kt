@@ -1,5 +1,6 @@
 package com.proneminder.app.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -14,5 +15,11 @@ data class Reminder(
     val isAlarm: Boolean = false,
     val notes: String = "",
     val status: String = "Pending",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "'Reminder'") val entryType: String = "Reminder",
+    @ColumnInfo(defaultValue = "1") val repeatInterval: Int = 1,
+    @ColumnInfo(defaultValue = "''") val repeatWeekdays: String = "",
+    @ColumnInfo(defaultValue = "0") val repeatUntil: Long? = null,
+    @ColumnInfo(defaultValue = "0") val repeatCount: Int? = null,
+    @ColumnInfo(defaultValue = "0") val completedOccurrences: Int = 0
 )
