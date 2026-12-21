@@ -1,6 +1,6 @@
-package com.proneminder.app.util
+package com.pronereminder.app.util
 
-import com.proneminder.app.data.Reminder
+import com.pronereminder.app.data.Reminder
 import java.util.Calendar
 import java.util.Locale
 
