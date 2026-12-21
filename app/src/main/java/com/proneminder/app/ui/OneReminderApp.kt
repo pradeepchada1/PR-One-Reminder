@@ -1,4 +1,4 @@
-package com.proneminder.app.ui
+package com.pronereminder.app.ui
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -34,11 +34,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.proneminder.app.alarms.ReminderScheduler
-import com.proneminder.app.data.Reminder
-import com.proneminder.app.data.ReminderDatabase
-import com.proneminder.app.util.QuickAddParser
-import com.proneminder.app.util.RecurrenceEngine
+import com.pronereminder.app.alarms.ReminderScheduler
+import com.pronereminder.app.data.Reminder
+import com.pronereminder.app.data.ReminderDatabase
+import com.pronereminder.app.util.QuickAddParser
+import com.pronereminder.app.util.RecurrenceEngine
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
