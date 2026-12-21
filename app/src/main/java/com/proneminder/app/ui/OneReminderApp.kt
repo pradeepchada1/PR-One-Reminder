@@ -154,7 +154,7 @@ fun OneReminderApp(database: ReminderDatabase) {
             } else if (page == "Calendar") {
                 CalendarPage(reminders = reminders, onAdd = { showCreate = true },
                     onComplete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); if (item.repeatRule == "Never") database.reminderDao().setStatus(item.id, "Completed") else { val next = nextRepeatTime(item); if (next == null) database.reminderDao().setStatus(item.id, "Completed") else { val updated = item.copy(scheduledAt = next, status = "Pending", completedOccurrences = item.completedOccurrences + 1); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } } } },
-                    onDelete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }, onEdit = { editingReminder = item })
+                    onDelete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }, onEdit = { reminder -> editingReminder = reminder })
             } else if (page == "Tasks") {
                 Text("Tasks", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                 val tasks = reminders.filter { it.entryType == "Task" && it.status == "Pending" }.sortedBy { it.scheduledAt }
