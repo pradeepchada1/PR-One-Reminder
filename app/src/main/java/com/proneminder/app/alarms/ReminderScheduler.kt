@@ -12,7 +12,7 @@ object ReminderScheduler {
         val triggerAt = reminder.scheduledAt - reminder.leadMinutes * 60_000L
         if (triggerAt <= System.currentTimeMillis()) return
         val alarmManager = context.getSystemService(AlarmManager::class.java)
-        val intent = Intent(context, ReminderReceiver::class.java).putExtra("id", reminder.id).putExtra("title", reminder.title).putExtra("alarm", reminder.isAlarm)
+        val intent = Intent(context, ReminderReceiver::class.java).putExtra("id", reminder.id).putExtra("title", reminder.title).putExtra("alarm", reminder.isAlarm).putExtra("soundUri", reminder.alarmSoundUri).putExtra("vibration", reminder.alarmVibration).putExtra("volume", reminder.alarmVolume)
         val pending = PendingIntent.getBroadcast(context, reminder.id.toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         if (Build.VERSION.SDK_INT >= 31 && !alarmManager.canScheduleExactAlarms()) {
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
