@@ -299,8 +299,17 @@ fun OneReminderApp(database: ReminderDatabase) {
                 SettingsPage(onExport = { exportLauncher.launch("one-reminder-backup.json") }, onImport = { importLauncher.launch(arrayOf("application/json")) })
             } else if (page == "Alarms") {
                 val alarms = reminders.filter { it.isAlarm }.sortedBy { it.scheduledAt }
-                val activeAlarms = alarms.filter { it.status == "Pending" && it.scheduledAt >= System.currentTimeMillis() }
+                val now = System.currentTimeMillis()
+                val activeAlarms = alarms.filter { it.status == "Pending" && it.scheduledAt >= now }
                 val completedAlarms = alarms.count { it.status == "Completed" }
+                val missedAlarms = alarms.count { it.status == "Overdue" || (it.status == "Pending" && it.scheduledAt < now) }
+                var alarmFilter by remember { mutableStateOf("Upcoming") }
+                val visibleAlarms = when (alarmFilter) {
+                    "Completed" -> alarms.filter { it.status == "Completed" }
+                    "Missed" -> alarms.filter { it.status == "Overdue" || (it.status == "Pending" && it.scheduledAt < now) }
+                    "All" -> alarms
+                    else -> activeAlarms
+                }
                 val nextAlarm = activeAlarms.firstOrNull()
                 Text("Alarms", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Text("A calmer start begins with a plan.", color = Muted, fontSize = 12.sp)
@@ -352,9 +361,52 @@ fun OneReminderApp(database: ReminderDatabase) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Upcoming", "Missed", "Completed", "All").forEach { filter ->
+                        val count = when (filter) {
+                            "Upcoming" -> activeAlarms.size
+                            "Missed" -> missedAlarms
+                            "Completed" -> completedAlarms
+                            else -> alarms.size
+                        }
+                        FilterChip(
+                            selected = alarmFilter == filter,
+                            onClick = { alarmFilter = filter },
+                            label = { Text("$filter ($count)", fontSize = 11.sp) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
                 if (alarms.isEmpty()) EmptyAgenda { showCreate = true }
-                else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(alarms, key = { it.id }) { item ->
+                else if (visibleAlarms.isEmpty()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Icon(Icons.Default.Notifications, null, tint = Blue, modifier = Modifier.size(28.dp))
+                            Text(
+                                when (alarmFilter) {
+                                    "Upcoming" -> "You're all clear"
+                                    "Missed" -> "No missed alarms"
+                                    "Completed" -> "No completed alarms yet"
+                                    else -> "No alarms found"
+                                },
+                                color = Ink, fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                when (alarmFilter) {
+                                    "Upcoming" -> "Create an alarm whenever you need a timely nudge."
+                                    "Missed" -> "Missed alarms will be collected here."
+                                    "Completed" -> "Alarms you complete will appear here."
+                                    else -> "Your alarms will appear here."
+                                },
+                                color = Muted, fontSize = 12.sp
+                            )
+                            if (alarmFilter == "Upcoming") {
+                                Button(onClick = { showCreate = true }, shape = RoundedCornerShape(12.dp)) { Text("Create an alarm") }
+                            }
+                        }
+                    }
+                } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(visibleAlarms, key = { it.id }) { item ->
                         ReminderRow(item,
                             onComplete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().setStatus(item.id, "Completed") } },
                             onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } },
