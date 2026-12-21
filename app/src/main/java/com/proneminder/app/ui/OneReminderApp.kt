@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.proneminder.app.alarms.ReminderScheduler
 import com.proneminder.app.data.Reminder
 import com.proneminder.app.data.ReminderDatabase
+import com.proneminder.app.util.QuickAddParser
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -45,6 +46,8 @@ fun OneReminderApp(database: ReminderDatabase) {
     val reminders by database.reminderDao().observeAll().collectAsState(initial = emptyList())
     var page by remember { mutableStateOf("Home") }
     var showCreate by remember { mutableStateOf(false) }
+    var quickText by remember { mutableStateOf("") }
+    var quickPreview by remember { mutableStateOf<Reminder?>(null) }
     Scaffold(containerColor = Canvas, bottomBar = {
         NavigationBar(containerColor = Color.White) {
             listOf("Home", "Calendar", "Alarms", "Settings").forEach { item ->
@@ -69,7 +72,16 @@ fun OneReminderApp(database: ReminderDatabase) {
             if (page == "Home") {
                 Text(greeting(), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                 Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date()), color = Muted)
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(14.dp))
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text("Smart Quick Add", color = Ink, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedTextField(value = quickText, onValueChange = { quickText = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("e.g. Tomorrow 9 AM bank visit") }, singleLine = true)
+                        Button(onClick = { quickPreview = QuickAddParser.parse(quickText) }, enabled = quickText.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Review schedule") }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SummaryCard("Today", reminders.count { sameDay(it.scheduledAt) }.toString(), Modifier.weight(1f))
                     SummaryCard("Reminders", reminders.count { !it.isAlarm && it.status == "Pending" }.toString(), Modifier.weight(1f))
@@ -110,6 +122,7 @@ fun OneReminderApp(database: ReminderDatabase) {
             }
         }
     }
+    if (quickPreview != null) AlertDialog(onDismissRequest = { quickPreview = null }, title = { Text("Review your schedule") }, text = { Column { Text(quickPreview!!.title, fontWeight = FontWeight.SemiBold); Text(SimpleDateFormat("EEE, d MMM yyyy • h:mm a", Locale.getDefault()).format(Date(quickPreview!!.scheduledAt)), color = Muted) } }, confirmButton = { TextButton(onClick = { val item = quickPreview!!; scope.launch { val id = database.reminderDao().insert(item); ReminderScheduler.schedule(context, item.copy(id = id)) }; quickText = ""; quickPreview = null }) { Text("Save reminder") } }, dismissButton = { TextButton(onClick = { quickPreview = null }) { Text("Edit") } })
     if (showCreate) CreateReminderDialog(onDismiss = { showCreate = false }, onSave = { reminder ->
         scope.launch {
             val id = database.reminderDao().insert(reminder)
