@@ -60,6 +60,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     var showCreate by remember { mutableStateOf(false) }
     var quickText by remember { mutableStateOf("") }
     var quickPreview by remember { mutableStateOf<Reminder?>(null) }
+    var editingReminder by remember { mutableStateOf<Reminder?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             val array = JSONArray()
@@ -147,26 +148,26 @@ fun OneReminderApp(database: ReminderDatabase) {
                             if (reminder.repeatRule == "Never") database.reminderDao().setStatus(reminder.id, "Completed")
                             else { val next = nextRepeatTime(reminder); if (next == null) database.reminderDao().setStatus(reminder.id, "Completed") else { val updated = reminder.copy(scheduledAt = next, status = "Pending", completedOccurrences = reminder.completedOccurrences + 1); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } }
                         } },
-                            onDelete = { scope.launch { ReminderScheduler.cancel(context, reminder.id); database.reminderDao().delete(reminder.id) } })
+                            onDelete = { scope.launch { ReminderScheduler.cancel(context, reminder.id); database.reminderDao().delete(reminder.id) } }, onEdit = { editingReminder = reminder })
                     }
                 }
             } else if (page == "Calendar") {
                 CalendarPage(reminders = reminders, onAdd = { showCreate = true },
                     onComplete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); if (item.repeatRule == "Never") database.reminderDao().setStatus(item.id, "Completed") else { val next = nextRepeatTime(item); if (next == null) database.reminderDao().setStatus(item.id, "Completed") else { val updated = item.copy(scheduledAt = next, status = "Pending", completedOccurrences = item.completedOccurrences + 1); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } } } },
-                    onDelete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } })
+                    onDelete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }, onEdit = { editingReminder = item })
             } else if (page == "Tasks") {
                 Text("Tasks", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                 val tasks = reminders.filter { it.entryType == "Task" && it.status == "Pending" }.sortedBy { it.scheduledAt }
                 Spacer(Modifier.height(12.dp))
                 if (tasks.isEmpty()) EmptyAgenda { showCreate = true } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(tasks, key = { it.id }) { task -> ReminderRow(task, onComplete = { scope.launch { ReminderScheduler.cancel(context, task.id); database.reminderDao().setStatus(task.id, "Completed") } }, onDelete = { scope.launch { database.reminderDao().delete(task.id) } }) }
+                    items(tasks, key = { it.id }) { task -> ReminderRow(task, onComplete = { scope.launch { ReminderScheduler.cancel(context, task.id); database.reminderDao().setStatus(task.id, "Completed") } }, onDelete = { scope.launch { database.reminderDao().delete(task.id) } }, onEdit = { editingReminder = task }) }
                 }
             } else if (page == "History") {
                 Text("Completed & Missed", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                 val history = reminders.filter { it.status == "Completed" || it.status == "Overdue" }.sortedByDescending { it.scheduledAt }
                 Spacer(Modifier.height(12.dp))
                 if (history.isEmpty()) Text("Completed and missed items will appear here.", color = Muted)
-                else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) { items(history, key = { it.id }) { item -> ReminderRow(item, onComplete = { scope.launch { database.reminderDao().setStatus(item.id, "Completed") } }, onDelete = { scope.launch { database.reminderDao().delete(item.id) } }) } }
+                else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) { items(history, key = { it.id }) { item -> ReminderRow(item, onComplete = { scope.launch { database.reminderDao().setStatus(item.id, "Completed") } }, onDelete = { scope.launch { database.reminderDao().delete(item.id) } }, onEdit = { editingReminder = item }) } }
             } else if (page == "Settings") {
                 SettingsPage(onExport = { exportLauncher.launch("one-reminder-backup.json") }, onImport = { importLauncher.launch(arrayOf("application/json")) })
             } else {
@@ -178,13 +179,21 @@ fun OneReminderApp(database: ReminderDatabase) {
                         ReminderScheduler.cancel(context, item.id)
                         if (item.repeatRule == "Never") database.reminderDao().setStatus(item.id, "Completed")
                         else { val next = nextRepeatTime(item); if (next == null) database.reminderDao().setStatus(item.id, "Completed") else { val updated = item.copy(scheduledAt = next, status = "Pending", completedOccurrences = item.completedOccurrences + 1); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } }
-                    } }, onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }) }
+                    } }, onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }, onEdit = { editingReminder = item }) }
                 }
                 if (page == "Settings") Text("Your reminders stay on this device. Use Android Settings to manage notification and exact-alarm permissions.", color = Muted)
             }
         }
     }
     if (quickPreview != null) AlertDialog(onDismissRequest = { quickPreview = null }, title = { Text("Review your schedule") }, text = { Column { Text(quickPreview!!.title, fontWeight = FontWeight.SemiBold); Text(SimpleDateFormat("EEE, d MMM yyyy • h:mm a", Locale.getDefault()).format(Date(quickPreview!!.scheduledAt)), color = Muted) } }, confirmButton = { TextButton(onClick = { val item = quickPreview!!; scope.launch { val id = database.reminderDao().insert(item); ReminderScheduler.schedule(context, item.copy(id = id)) }; quickText = ""; quickPreview = null }) { Text("Save reminder") } }, dismissButton = { TextButton(onClick = { quickPreview = null }) { Text("Edit") } })
+    if (editingReminder != null) EditReminderDialog(editingReminder!!, onDismiss = { editingReminder = null }, onSave = { updated ->
+        scope.launch {
+            ReminderScheduler.cancel(context, updated.id)
+            database.reminderDao().update(updated)
+            if (updated.status == "Pending") ReminderScheduler.schedule(context, updated)
+        }
+        editingReminder = null
+    })
     if (showCreate) CreateReminderDialog(onDismiss = { showCreate = false }, onSave = { reminder ->
         scope.launch {
             val id = database.reminderDao().insert(reminder)
@@ -192,6 +201,33 @@ fun OneReminderApp(database: ReminderDatabase) {
         }
         showCreate = false
     })
+}
+
+@Composable private fun EditReminderDialog(reminder: Reminder, onDismiss: () -> Unit, onSave: (Reminder) -> Unit) {
+    val context = LocalContext.current
+    var title by remember(reminder.id) { mutableStateOf(reminder.title) }
+    var scheduledAt by remember(reminder.id) { mutableLongStateOf(reminder.scheduledAt) }
+    var notes by remember(reminder.id) { mutableStateOf(reminder.notes) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit schedule") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true)
+                OutlinedButton(onClick = {
+                    val c = Calendar.getInstance().apply { timeInMillis = scheduledAt }
+                    DatePickerDialog(context, { _, y, m, d -> c.set(y, m, d); scheduledAt = c.timeInMillis }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
+                }) { Text(SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(scheduledAt))) }
+                OutlinedButton(onClick = {
+                    val c = Calendar.getInstance().apply { timeInMillis = scheduledAt }
+                    TimePickerDialog(context, { _, h, min -> c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, min); scheduledAt = c.timeInMillis }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), false).show()
+                }) { Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(scheduledAt))) }
+                OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, minLines = 2)
+            }
+        },
+        confirmButton = { TextButton(enabled = title.isNotBlank(), onClick = { onSave(reminder.copy(title = title.trim(), scheduledAt = scheduledAt, notes = notes, status = "Pending")) }) { Text("Save changes") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 @Composable private fun SummaryCard(label: String, value: String, modifier: Modifier = Modifier) {
@@ -208,7 +244,7 @@ fun OneReminderApp(database: ReminderDatabase) {
         }
     }
 }
-@Composable private fun ReminderRow(reminder: Reminder, onComplete: () -> Unit, onDelete: () -> Unit) {
+@Composable private fun ReminderRow(reminder: Reminder, onComplete: () -> Unit, onDelete: () -> Unit, onEdit: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -216,6 +252,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                 Text(SimpleDateFormat("EEE, d MMM • h:mm a", Locale.getDefault()).format(Date(reminder.scheduledAt)), color = Muted, fontSize = 12.sp)
                 Text(if (reminder.isAlarm) "Alarm • " + reminder.status else reminder.category + " • " + reminder.status, color = Blue, fontSize = 11.sp)
             }
+            IconButton(onClick = onEdit) { Icon(Icons.Default.Settings, "Edit", tint = Blue) }
             IconButton(onClick = onComplete) { Icon(Icons.Default.CheckCircle, "Complete", tint = Color(0xFF2EAA78)) }
             TextButton(onClick = onDelete) { Text("Delete", color = Muted) }
         }
