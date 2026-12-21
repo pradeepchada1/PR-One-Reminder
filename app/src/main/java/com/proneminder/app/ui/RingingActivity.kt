@@ -44,7 +44,6 @@ class RingingActivity : ComponentActivity() {
             stopRinging(intent.getLongExtra("id", -1L))
             return
         }
-        super.onCreate(savedInstanceState)
         val title = intent.getStringExtra("title") ?: "One Reminder"
         val id = intent.getLongExtra("id", -1L)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
