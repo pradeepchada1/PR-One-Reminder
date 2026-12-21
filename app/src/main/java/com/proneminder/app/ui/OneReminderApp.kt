@@ -711,12 +711,28 @@ fun OneReminderApp(database: ReminderDatabase) {
                 LinearProgressIndicator(progress = { done.toFloat() / total.toFloat() }, modifier = Modifier.fillMaxWidth(), color = Blue, trackColor = Canvas)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (hasReturn) "Return reminder set" else "Return reminder not set", color = if (hasReturn) Color(0xFF25845D) else Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = onOpen) { Text("Open trip", color = Blue, fontWeight = FontWeight.SemiBold) }
-                TextButton(onClick = onComplete) { Text("Complete", color = Color(0xFF25845D)) }; TextButton(onClick = onDelete) { Text("Delete", color = Muted) }
+                Surface(
+                    color = if (hasReturn) Color(0xFFEAF7F0) else Canvas,
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(
+                        if (hasReturn) "Return reminder set" else "No return reminder",
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        color = if (hasReturn) Color(0xFF25845D) else Muted,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onComplete, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                    Text("Complete", color = Color(0xFF25845D), fontSize = 11.sp)
+                }
+                TextButton(onClick = onDelete, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                    Text("Delete", color = Muted, fontSize = 11.sp)
+                }
             }
             Button(onClick = onOpen, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp)) {
-                Text("Open trip plan")
+                Text("View itinerary & checklist")
             }
         }
     }
