@@ -787,11 +787,15 @@ fun OneReminderApp(database: ReminderDatabase) {
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Create a schedule", color = Ink, fontWeight = FontWeight.Bold) }, text = {
         Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(13.dp)) {
             OutlinedTextField(value = title, onValueChange = { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (entryType == "Trip") "Trip name" else "What do you need to remember?") }, placeholder = { Text("Give it a clear, memorable title") }, singleLine = true, shape = RoundedCornerShape(14.dp))
-            var typeExpanded by remember { mutableStateOf(false) }
-            Box {
-                OutlinedButton(onClick = { typeExpanded = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Schedule type     •     $entryType", modifier = Modifier.fillMaxWidth()) }
-                DropdownMenu(typeExpanded, { typeExpanded = false }) {
-                    listOf("Reminder", "Task", "Trip").forEach { DropdownMenuItem(text = { Text(it) }, onClick = { entryType = it; if (it == "Trip") category = "Travel"; typeExpanded = false }) }
+            Text("WHAT ARE YOU PLANNING?", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("Reminder", "Task", "Trip").forEach { option ->
+                    FilterChip(
+                        selected = entryType == option,
+                        onClick = { entryType = option; if (option == "Trip") category = "Travel" },
+                        label = { Text(option, fontSize = 11.sp) },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
             Text("DATE & TIME", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
