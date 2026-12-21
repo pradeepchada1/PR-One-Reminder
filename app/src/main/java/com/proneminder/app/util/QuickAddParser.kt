@@ -79,7 +79,7 @@ object QuickAddParser {
                         cal.set(Calendar.HOUR_OF_DAY, 9)
                         cal.set(Calendar.MINUTE, 0)
                         title = title.replace(
-                            Regex("\\b(?:next|on)\\s+$name\\b", RegexOption.IGNORE_CASE), ""
+                            Regex("\\b(?:next|on)\\s+${dayMatch.first}\\b", RegexOption.IGNORE_CASE), ""
                         )
                     }
                 }
