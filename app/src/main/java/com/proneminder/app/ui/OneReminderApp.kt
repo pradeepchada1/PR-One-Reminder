@@ -19,6 +19,8 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
@@ -292,7 +294,19 @@ fun OneReminderApp(database: ReminderDatabase) {
                         ReminderRow(item,
                             onComplete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().setStatus(item.id, "Completed") } },
                             onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } },
-                            onEdit = { editingReminder = item })
+                            onEdit = { editingReminder = item },
+                            onPauseToggle = {
+                                scope.launch {
+                                    if (item.status == "Paused") {
+                                        val resumed = item.copy(status = if (item.scheduledAt < System.currentTimeMillis()) "Overdue" else "Pending")
+                                        database.reminderDao().update(resumed)
+                                        if (resumed.status == "Pending") ReminderScheduler.schedule(context, resumed)
+                                    } else {
+                                        ReminderScheduler.cancel(context, item.id)
+                                        database.reminderDao().setStatus(item.id, "Paused")
+                                    }
+                                }
+                            })
                     }
                 }
             } else if (page == "Settings") {
@@ -301,10 +315,12 @@ fun OneReminderApp(database: ReminderDatabase) {
                 val alarms = reminders.filter { it.isAlarm }.sortedBy { it.scheduledAt }
                 val now = System.currentTimeMillis()
                 val activeAlarms = alarms.filter { it.status == "Pending" && it.scheduledAt >= now }
+                val pausedAlarms = alarms.filter { it.status == "Paused" }
                 val completedAlarms = alarms.count { it.status == "Completed" }
                 val missedAlarms = alarms.count { it.status == "Overdue" || (it.status == "Pending" && it.scheduledAt < now) }
                 var alarmFilter by remember { mutableStateOf("Upcoming") }
                 val visibleAlarms = when (alarmFilter) {
+                    "Paused" -> pausedAlarms
                     "Completed" -> alarms.filter { it.status == "Completed" }
                     "Missed" -> alarms.filter { it.status == "Overdue" || (it.status == "Pending" && it.scheduledAt < now) }
                     "All" -> alarms
@@ -361,10 +377,11 @@ fun OneReminderApp(database: ReminderDatabase) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Upcoming", "Missed", "Completed", "All").forEach { filter ->
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Upcoming", "Paused", "Missed", "Completed", "All").forEach { filter ->
                         val count = when (filter) {
                             "Upcoming" -> activeAlarms.size
+                            "Paused" -> pausedAlarms.size
                             "Missed" -> missedAlarms
                             "Completed" -> completedAlarms
                             else -> alarms.size
@@ -385,6 +402,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                             Text(
                                 when (alarmFilter) {
                                     "Upcoming" -> "You're all clear"
+                                    "Paused" -> "No paused alarms"
                                     "Missed" -> "No missed alarms"
                                     "Completed" -> "No completed alarms yet"
                                     else -> "No alarms found"
@@ -394,6 +412,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                             Text(
                                 when (alarmFilter) {
                                     "Upcoming" -> "Create an alarm whenever you need a timely nudge."
+                                    "Paused" -> "Alarms you pause will stay here until you resume them."
                                     "Missed" -> "Missed alarms will be collected here."
                                     "Completed" -> "Alarms you complete will appear here."
                                     else -> "Your alarms will appear here."
@@ -825,7 +844,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     }
 }
 
-@Composable private fun ReminderRow(reminder: Reminder, onComplete: () -> Unit, onDelete: () -> Unit, onEdit: () -> Unit) {
+@Composable private fun ReminderRow(reminder: Reminder, onComplete: () -> Unit, onDelete: () -> Unit, onEdit: () -> Unit, onPauseToggle: (() -> Unit)? = null) {
     val time = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(reminder.scheduledAt))
     val date = SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(reminder.scheduledAt))
     val isDone = reminder.status == "Completed"
@@ -854,7 +873,14 @@ fun OneReminderApp(database: ReminderDatabase) {
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(end = 8.dp)) {
                 IconButton(onClick = onEdit) { Icon(Icons.Default.Settings, "Edit schedule", tint = Blue) }
-                if (!isDone) IconButton(onClick = onComplete) { Icon(Icons.Default.CheckCircle, "Complete", tint = Color(0xFF2EAA78)) }
+                if (!isDone && reminder.status != "Paused") IconButton(onClick = onComplete) { Icon(Icons.Default.CheckCircle, "Complete", tint = Color(0xFF2EAA78)) }
+                if (onPauseToggle != null && !isDone) {
+                    IconButton(onClick = onPauseToggle) {
+                        Icon(if (reminder.status == "Paused") Icons.Default.PlayArrow else Icons.Default.Pause,
+                            if (reminder.status == "Paused") "Resume alarm" else "Pause alarm",
+                            tint = Blue)
+                    }
+                }
                 TextButton(onClick = onDelete, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) { Text("Delete", color = Muted, fontSize = 10.sp) }
             }
         }
