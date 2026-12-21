@@ -10,7 +10,7 @@ One Reminder is a standalone, offline-first Android app for schedules, reminders
 
 ## Android project
 - Native Kotlin + Jetpack Compose
-- Application ID: `com.proneminder.app`
+- Application ID: `com.pronereminder.app`
 - Minimum Android: API 23
 - Local Room database: `one_reminder.db`
 - AlarmManager scheduling and reboot/time/timezone restoration receiver
