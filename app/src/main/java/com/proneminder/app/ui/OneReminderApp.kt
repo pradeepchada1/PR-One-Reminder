@@ -115,7 +115,11 @@ fun OneReminderApp(database: ReminderDatabase) {
                 val today = reminders.filter { sameDay(it.scheduledAt) }.sortedBy { it.scheduledAt }
                 if (today.isEmpty()) EmptyAgenda { showCreate = true } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(today, key = { it.id }) { reminder ->
-                        ReminderRow(reminder, onComplete = { scope.launch { database.reminderDao().setStatus(reminder.id, "Completed"); ReminderScheduler.cancel(context, reminder.id) } },
+                        ReminderRow(reminder, onComplete = { scope.launch {
+                            ReminderScheduler.cancel(context, reminder.id)
+                            if (reminder.repeatRule == "Never") database.reminderDao().setStatus(reminder.id, "Completed")
+                            else { val next = nextRepeatTime(reminder); val updated = reminder.copy(scheduledAt = next, status = "Pending"); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) }
+                        } },
                             onDelete = { scope.launch { ReminderScheduler.cancel(context, reminder.id); database.reminderDao().delete(reminder.id) } })
                     }
                 }
@@ -128,7 +132,11 @@ fun OneReminderApp(database: ReminderDatabase) {
                     else -> reminders
                 }
                 if (filtered.isEmpty()) EmptyAgenda { showCreate = true } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(filtered, key = { it.id }) { ReminderRow(it, onComplete = { scope.launch { database.reminderDao().setStatus(it.id, "Completed") } }, onDelete = { scope.launch { database.reminderDao().delete(it.id) } }) }
+                    items(filtered, key = { it.id }) { item -> ReminderRow(item, onComplete = { scope.launch {
+                        ReminderScheduler.cancel(context, item.id)
+                        if (item.repeatRule == "Never") database.reminderDao().setStatus(item.id, "Completed")
+                        else { val next = nextRepeatTime(item); val updated = item.copy(scheduledAt = next, status = "Pending"); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) }
+                    } }, onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }) }
                 }
                 if (page == "Settings") Text("Your reminders stay on this device. Use Android Settings to manage notification and exact-alarm permissions.", color = Muted)
             }
@@ -230,3 +238,16 @@ private fun sameDay(millis: Long): Boolean {
     return a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
 }
 private fun greeting() = when(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" }
+
+private fun nextRepeatTime(reminder: Reminder): Long {
+    val c = Calendar.getInstance().apply { timeInMillis = reminder.scheduledAt }
+    when (reminder.repeatRule) {
+        "Daily" -> c.add(Calendar.DAY_OF_YEAR, 1)
+        "Weekdays" -> { do { c.add(Calendar.DAY_OF_YEAR, 1) } while (c.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY || c.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY) }
+        "Weekly" -> c.add(Calendar.WEEK_OF_YEAR, 1)
+        "Monthly" -> c.add(Calendar.MONTH, 1)
+        "Yearly" -> c.add(Calendar.YEAR, 1)
+        else -> c.add(Calendar.DAY_OF_YEAR, 1)
+    }
+    return c.timeInMillis
+}
