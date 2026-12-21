@@ -403,7 +403,7 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
 }
 */
 
-@Composable private fun CalendarPage(reminders: List<Reminder>, onAdd: () -> Unit, onComplete: (Reminder) -> Unit, onDelete: (Reminder) -> Unit) {
+@Composable private fun CalendarPage(reminders: List<Reminder>, onAdd: () -> Unit, onComplete: (Reminder) -> Unit, onDelete: (Reminder) -> Unit, onEdit: (Reminder) -> Unit) {
     var monthOffset by remember { mutableIntStateOf(0) }
     val month = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1); add(Calendar.MONTH, monthOffset) }
     var selectedDay by remember(monthOffset) { mutableIntStateOf(Calendar.getInstance().get(Calendar.DAY_OF_MONTH).takeIf { monthOffset == 0 } ?: 1) }
@@ -441,7 +441,7 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
         }
         val selected = reminders.filter { r -> val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }; d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == selectedDay }.sortedBy { it.scheduledAt }
         if (selected.isEmpty()) Text("No schedules for this day.", color = Muted, fontSize = 13.sp)
-        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(selected, key = { it.id }) { item -> ReminderRow(item, onComplete = { onComplete(item) }, onDelete = { onDelete(item) }, onEdit = { }) } }
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(selected, key = { it.id }) { item -> ReminderRow(item, onComplete = { onComplete(item) }, onDelete = { onDelete(item) }, onEdit = { onEdit(item) }) } }
     }
 }
 
