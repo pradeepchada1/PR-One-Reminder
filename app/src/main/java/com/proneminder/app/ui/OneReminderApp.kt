@@ -4,6 +4,8 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -319,10 +321,25 @@ fun OneReminderApp(database: ReminderDatabase) {
 ) {
     val context = LocalContext.current
     val stored = remember(reminder.id) {
-        try { JSONObject(reminder.notes).takeIf { it.optInt("tripPlanVersion") == 1 } } catch (_: Exception) { null }
+        try { JSONObject(reminder.notes).takeIf { it.optInt("tripPlanVersion") in 1..2 } } catch (_: Exception) { null }
     }
     var destination by remember(reminder.id) { mutableStateOf(stored?.optString("destination", "") ?: "") }
-    var itinerary by remember(reminder.id) { mutableStateOf(stored?.optString("itinerary", "") ?: reminder.notes) }
+    var companions by remember(reminder.id) { mutableStateOf(stored?.optString("companions", "") ?: "") }
+    var departureAt by remember(reminder.id) { mutableLongStateOf(reminder.scheduledAt) }
+    val legacyItinerary = stored?.optString("itinerary", "").orEmpty()
+    val days = remember(reminder.id) {
+        mutableStateListOf<Pair<String, String>>().apply {
+            val array = stored?.optJSONArray("days")
+            if (array != null) {
+                for (i in 0 until array.length()) {
+                    val day = array.optJSONObject(i) ?: continue
+                    add(day.optString("label", "Day " + (i + 1)) to day.optString("details", ""))
+                }
+            } else if (legacyItinerary.isNotBlank()) {
+                add("Day 1" to legacyItinerary)
+            }
+        }
+    }
     val checklist = remember(reminder.id) {
         mutableStateListOf<Pair<String, Boolean>>().apply {
             val array = stored?.optJSONArray("checklist")
@@ -339,10 +356,54 @@ fun OneReminderApp(database: ReminderDatabase) {
         onDismissRequest = onDismiss,
         title = { Text("Trip planner") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
                 Text(reminder.title, color = Blue, fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(destination, { destination = it }, label = { Text("Destination") }, singleLine = true)
-                OutlinedTextField(itinerary, { itinerary = it }, label = { Text("Itinerary / places to visit") }, minLines = 3)
+                OutlinedTextField(destination, { destination = it }, label = { Text("Destination") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("Travel dates", color = Ink, fontWeight = FontWeight.SemiBold)
+                OutlinedButton(onClick = {
+                    val cal = Calendar.getInstance().apply { timeInMillis = departureAt }
+                    DatePickerDialog(context, { _, y, m, d ->
+                        cal.set(y, m, d); departureAt = cal.timeInMillis
+                        if (returnAt < departureAt) returnAt = departureAt + 24L * 60 * 60 * 1000
+                    }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Departure: " + SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(departureAt)))
+                }
+                OutlinedTextField(companions, { companions = it }, label = { Text("Travel companions (optional)") }, placeholder = { Text("Names separated by commas") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Divider()
+                Text("Day-by-day itinerary", color = Ink, fontWeight = FontWeight.SemiBold)
+                if (days.isEmpty()) Text("Add your first day and list the places or activities.", color = Muted, fontSize = 12.sp)
+                days.forEachIndexed { index, day ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Canvas), shape = RoundedCornerShape(14.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(
+                                    value = day.first,
+                                    onValueChange = { days[index] = it to day.second },
+                                    label = { Text("Day label") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = { days.removeAt(index) }) { Text("Remove") }
+                            }
+                            OutlinedTextField(
+                                value = day.second,
+                                onValueChange = { days[index] = day.first to it },
+                                label = { Text("Places & activities") },
+                                placeholder = { Text("Morning, afternoon, evening plans…") },
+                                minLines = 2,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+                OutlinedButton(onClick = { days.add("Day " + (days.size + 1) to "") }, modifier = Modifier.fillMaxWidth()) {
+                    Text("+ Add itinerary day")
+                }
+                Divider()
                 Text("Travel checklist", color = Ink, fontWeight = FontWeight.SemiBold)
                 checklist.forEachIndexed { index, entry ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -358,34 +419,39 @@ fun OneReminderApp(database: ReminderDatabase) {
                 Divider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(returnEnabled, { returnEnabled = it })
-                    Text("Create return-journey reminder")
+                    Text("Set return date & reminder")
                 }
                 if (returnEnabled) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            val cal = Calendar.getInstance().apply { timeInMillis = returnAt }
-                            DatePickerDialog(context, { _, y, m, d -> cal.set(y, m, d); returnAt = cal.timeInMillis }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
-                        }) { Text(SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(returnAt))) }
-                        OutlinedButton(onClick = {
-                            val cal = Calendar.getInstance().apply { timeInMillis = returnAt }
-                            TimePickerDialog(context, { _, h, min -> cal.set(Calendar.HOUR_OF_DAY, h); cal.set(Calendar.MINUTE, min); returnAt = cal.timeInMillis }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), false).show()
-                        }) { Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(returnAt))) }
+                    OutlinedButton(onClick = {
+                        val cal = Calendar.getInstance().apply { timeInMillis = returnAt }
+                        DatePickerDialog(context, { _, y, m, d -> cal.set(y, m, d); returnAt = cal.timeInMillis }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Return: " + SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(returnAt)))
+                    }
+                    OutlinedButton(onClick = {
+                        val cal = Calendar.getInstance().apply { timeInMillis = returnAt }
+                        TimePickerDialog(context, { _, h, min -> cal.set(Calendar.HOUR_OF_DAY, h); cal.set(Calendar.MINUTE, min); returnAt = cal.timeInMillis }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), false).show()
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Return reminder time: " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(returnAt)))
                     }
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                val array = JSONArray()
-                checklist.forEach { (label, done) -> array.put(JSONObject().put("label", label).put("done", done)) }
+                val checklistArray = JSONArray()
+                checklist.forEach { (label, done) -> checklistArray.put(JSONObject().put("label", label).put("done", done)) }
+                val daysArray = JSONArray()
+                days.forEach { (label, details) -> daysArray.put(JSONObject().put("label", label).put("details", details)) }
                 val notes = JSONObject()
-                    .put("tripPlanVersion", 1)
+                    .put("tripPlanVersion", 2)
                     .put("destination", destination)
-                    .put("itinerary", itinerary)
-                    .put("checklist", array)
+                    .put("companions", companions)
+                    .put("days", daysArray)
+                    .put("checklist", checklistArray)
                     .put("returnAt", if (returnEnabled) returnAt else 0L)
                     .toString()
-                onSave(reminder.copy(notes = notes), if (returnEnabled) returnAt else null)
+                onSave(reminder.copy(scheduledAt = departureAt, notes = notes), if (returnEnabled) returnAt else null)
             }) { Text("Save trip") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
@@ -441,7 +507,10 @@ fun OneReminderApp(database: ReminderDatabase) {
     val checklist = plan?.optJSONArray("checklist")
     val total = checklist?.length() ?: 0
     val done = if (checklist == null) 0 else (0 until checklist.length()).count { checklist.optJSONObject(it)?.optBoolean("done", false) == true }
-    val hasReturn = (plan?.optLong("returnAt", 0L) ?: 0L) > 0L
+    val returnAt = plan?.optLong("returnAt", 0L) ?: 0L
+    val hasReturn = returnAt > 0L
+    val companions = plan?.optString("companions", "").orEmpty()
+    val dayCount = plan?.optJSONArray("days")?.length() ?: 0
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -454,9 +523,15 @@ fun OneReminderApp(database: ReminderDatabase) {
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(reminder.scheduledAt)), color = Muted, fontSize = 12.sp)
-                if (total > 0) Text("$done of $total checklist items", color = Muted, fontSize = 12.sp)
+                Text(
+                    if (hasReturn) SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(reminder.scheduledAt)) + " – " + SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(returnAt))
+                    else SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(reminder.scheduledAt)),
+                    color = Muted, fontSize = 12.sp
+                )
+                if (dayCount > 0) Text("$dayCount itinerary days", color = Muted, fontSize = 12.sp)
             }
+            if (companions.isNotBlank()) Text("Travelling with: $companions", color = Muted, fontSize = 12.sp)
+            if (total > 0) Text("$done of $total checklist items", color = Muted, fontSize = 12.sp)
             if (total > 0) {
                 LinearProgressIndicator(progress = { done.toFloat() / total.toFloat() }, modifier = Modifier.fillMaxWidth(), color = Blue, trackColor = Canvas)
             }
