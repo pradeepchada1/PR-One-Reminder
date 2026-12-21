@@ -36,6 +36,7 @@ object RecurrenceEngine {
                 // Anchor the interval to the Monday-starting week containing the
                 // original occurrence. Selected days repeat only in every Nth week.
                 val anchor = Calendar.getInstance().apply {
+                    firstDayOfWeek = Calendar.MONDAY
                     timeInMillis = reminder.scheduledAt
                     set(Calendar.HOUR_OF_DAY, 0)
                     set(Calendar.MINUTE, 0)
@@ -55,6 +56,7 @@ object RecurrenceEngine {
                     candidate.timeInMillis = reminder.scheduledAt
                     candidate.add(Calendar.DAY_OF_YEAR, offset)
                     val candidateWeek = Calendar.getInstance().apply {
+                        firstDayOfWeek = Calendar.MONDAY
                         timeInMillis = candidate.timeInMillis
                         set(Calendar.HOUR_OF_DAY, 0)
                         set(Calendar.MINUTE, 0)
@@ -62,7 +64,10 @@ object RecurrenceEngine {
                         set(Calendar.MILLISECOND, 0)
                         set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
                     }.timeInMillis
-                    val weekCursor = Calendar.getInstance().apply { timeInMillis = anchorDay }
+                    val weekCursor = Calendar.getInstance().apply {
+                        firstDayOfWeek = Calendar.MONDAY
+                        timeInMillis = anchorDay
+                    }
                     var weeksFromAnchor = 0
                     while (weekCursor.timeInMillis < candidateWeek && weeksFromAnchor <= interval) {
                         weekCursor.add(Calendar.WEEK_OF_YEAR, 1)
