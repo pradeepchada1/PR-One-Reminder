@@ -45,10 +45,10 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val Blue = Color(0xFF258BEA)
-private val Ink = Color(0xFF17324D)
-private val Muted = Color(0xFF7890A6)
-private val Canvas = Color(0xFFF7FBFF)
+private val Blue = Color(0xFF287FE8)
+private val Ink = Color(0xFF18324B)
+private val Muted = Color(0xFF71869B)
+private val Canvas = Color(0xFFF3F8FE)
 
 @Composable
 fun OneReminderApp(database: ReminderDatabase) {
@@ -61,6 +61,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     var quickText by remember { mutableStateOf("") }
     var quickPreview by remember { mutableStateOf<Reminder?>(null) }
     var editingReminder by remember { mutableStateOf<Reminder?>(null) }
+    var showPlanHistory by remember { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             val array = JSONArray()
@@ -86,15 +87,29 @@ fun OneReminderApp(database: ReminderDatabase) {
         if (!spoken.isNullOrBlank()) quickText = spoken
     }
     Scaffold(containerColor = Canvas, bottomBar = {
-        NavigationBar(containerColor = Color.White) {
-            listOf("Home", "Calendar", "Tasks", "History", "Alarms", "Settings").forEach { item ->
-                NavigationBarItem(selected = page == item, onClick = { page = item },
-                    icon = { Icon(when(item) { "Home" -> Icons.Default.Home; "Calendar" -> Icons.Default.CalendarMonth; "Alarms" -> Icons.Default.Notifications; "Tasks" -> Icons.Default.CheckCircle; "History" -> Icons.Default.CalendarMonth; else -> Icons.Default.Settings }, null) },
-                    label = { Text(item) })
+        NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
+            listOf("Home", "Calendar", "Create", "My Plans", "Alarms").forEach { item ->
+                NavigationBarItem(
+                    selected = page == item,
+                    onClick = { if (item == "Create") showCreate = true else page = item },
+                    icon = {
+                        Icon(
+                            when (item) {
+                                "Home" -> Icons.Default.Home
+                                "Calendar" -> Icons.Default.CalendarMonth
+                                "Create" -> Icons.Default.Add
+                                "My Plans" -> Icons.Default.CheckCircle
+                                else -> Icons.Default.Notifications
+                            },
+                            contentDescription = item,
+                            tint = if (page == item) Blue else Muted
+                        )
+                    },
+                    label = { Text(item, maxLines = 1, fontSize = 10.sp) },
+                    alwaysShowLabel = true
+                )
             }
         }
-    }, floatingActionButton = {
-        FloatingActionButton(onClick = { showCreate = true }, containerColor = Blue, contentColor = Color.White) { Icon(Icons.Default.Add, "Create reminder") }
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             Spacer(Modifier.height(18.dp))
@@ -103,22 +118,24 @@ fun OneReminderApp(database: ReminderDatabase) {
                     Text("One Reminder", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                     Text("Never miss what matters.", color = Muted, fontSize = 12.sp)
                 }
-                Icon(Icons.Default.Notifications, null, tint = Blue, modifier = Modifier.size(28.dp))
+                IconButton(onClick = { page = "Settings" }) {
+                    Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Blue, modifier = Modifier.size(25.dp))
+                }
             }
             Spacer(Modifier.height(22.dp))
             if (page == "Home") {
                 Text(greeting(), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                 Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date()), color = Muted)
                 Spacer(Modifier.height(14.dp))
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(22.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         Text("Smart Quick Add", color = Ink, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(6.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(value = quickText, onValueChange = { quickText = it }, modifier = Modifier.weight(1f), placeholder = { Text("e.g. Tomorrow 9 AM bank visit") }, singleLine = true)
+                            OutlinedTextField(value = quickText, onValueChange = { quickText = it }, modifier = Modifier.weight(1f), placeholder = { Text("Try “Tomorrow 9 AM, visit the bank”") }, singleLine = true)
                             IconButton(onClick = { val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your schedule"); try { speechLauncher.launch(intent) } catch (_: Exception) { } }) { Icon(Icons.Default.Mic, "Speak schedule", tint = Blue) }
                         }
-                        Button(onClick = { quickPreview = QuickAddParser.parse(quickText) }, enabled = quickText.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Review schedule") }
+                        Button(onClick = { quickPreview = QuickAddParser.parse(quickText) }, enabled = quickText.isNotBlank(), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Preview schedule") }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -155,19 +172,28 @@ fun OneReminderApp(database: ReminderDatabase) {
                 CalendarPage(reminders = reminders, onAdd = { showCreate = true },
                     onComplete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); if (item.repeatRule == "Never") database.reminderDao().setStatus(item.id, "Completed") else { val next = nextRepeatTime(item); if (next == null) database.reminderDao().setStatus(item.id, "Completed") else { val updated = item.copy(scheduledAt = next, status = "Pending", completedOccurrences = item.completedOccurrences + 1); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } } } },
                     onDelete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }, onEdit = { reminder -> editingReminder = reminder })
-            } else if (page == "Tasks") {
-                Text("Tasks", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                val tasks = reminders.filter { it.entryType == "Task" && it.status == "Pending" }.sortedBy { it.scheduledAt }
+            } else if (page == "My Plans") {
+                Text("My Plans", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("Keep your tasks and completed plans organised.", color = Muted, fontSize = 12.sp)
                 Spacer(Modifier.height(12.dp))
-                if (tasks.isEmpty()) EmptyAgenda { showCreate = true } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(tasks, key = { it.id }) { task -> ReminderRow(task, onComplete = { scope.launch { ReminderScheduler.cancel(context, task.id); database.reminderDao().setStatus(task.id, "Completed") } }, onDelete = { scope.launch { database.reminderDao().delete(task.id) } }, onEdit = { editingReminder = task }) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = !showPlanHistory, onClick = { showPlanHistory = false }, label = { Text("Tasks") })
+                    FilterChip(selected = showPlanHistory, onClick = { showPlanHistory = true }, label = { Text("History") })
                 }
-            } else if (page == "History") {
-                Text("Completed & Missed", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                val history = reminders.filter { it.status == "Completed" || it.status == "Overdue" }.sortedByDescending { it.scheduledAt }
-                Spacer(Modifier.height(12.dp))
-                if (history.isEmpty()) Text("Completed and missed items will appear here.", color = Muted)
-                else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) { items(history, key = { it.id }) { item -> ReminderRow(item, onComplete = { scope.launch { database.reminderDao().setStatus(item.id, "Completed") } }, onDelete = { scope.launch { database.reminderDao().delete(item.id) } }, onEdit = { editingReminder = item }) } }
+                val planItems = if (showPlanHistory) reminders.filter { it.status == "Completed" || it.status == "Overdue" }.sortedByDescending { it.scheduledAt }
+                    else reminders.filter { it.entryType == "Task" && it.status == "Pending" }.sortedBy { it.scheduledAt }
+                Spacer(Modifier.height(8.dp))
+                if (planItems.isEmpty()) {
+                    if (showPlanHistory) Text("Completed and missed items will appear here.", color = Muted)
+                    else EmptyAgenda { showCreate = true }
+                } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(planItems, key = { it.id }) { item ->
+                        ReminderRow(item,
+                            onComplete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().setStatus(item.id, "Completed") } },
+                            onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } },
+                            onEdit = { editingReminder = item })
+                    }
+                }
             } else if (page == "Settings") {
                 SettingsPage(onExport = { exportLauncher.launch("one-reminder-backup.json") }, onImport = { importLauncher.launch(arrayOf("application/json")) })
             } else {
