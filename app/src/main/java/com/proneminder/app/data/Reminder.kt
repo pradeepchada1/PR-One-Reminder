@@ -21,5 +21,8 @@ data class Reminder(
     @ColumnInfo(defaultValue = "''") val repeatWeekdays: String = "",
     @ColumnInfo(defaultValue = "0") val repeatUntil: Long? = null,
     @ColumnInfo(defaultValue = "0") val repeatCount: Int? = null,
-    @ColumnInfo(defaultValue = "0") val completedOccurrences: Int = 0
+    @ColumnInfo(defaultValue = "0") val completedOccurrences: Int = 0,
+    @ColumnInfo(defaultValue = "''") val alarmSoundUri: String = "",
+    @ColumnInfo(defaultValue = "1") val alarmVibration: Boolean = true,
+    @ColumnInfo(defaultValue = "1.0") val alarmVolume: Float = 1.0f
 )
