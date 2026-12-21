@@ -299,23 +299,59 @@ fun OneReminderApp(database: ReminderDatabase) {
                 SettingsPage(onExport = { exportLauncher.launch("one-reminder-backup.json") }, onImport = { importLauncher.launch(arrayOf("application/json")) })
             } else if (page == "Alarms") {
                 val alarms = reminders.filter { it.isAlarm }.sortedBy { it.scheduledAt }
+                val activeAlarms = alarms.filter { it.status == "Pending" && it.scheduledAt >= System.currentTimeMillis() }
+                val completedAlarms = alarms.count { it.status == "Completed" }
+                val nextAlarm = activeAlarms.firstOrNull()
                 Text("Alarms", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Text("Wake up on time and keep your day on track.", color = Muted, fontSize = 12.sp)
+                Text("A calmer start begins with a plan.", color = Muted, fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
-                Card(colors = CardDefaults.cardColors(containerColor = Blue), shape = RoundedCornerShape(22.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Your alarms", color = Color.White.copy(alpha = .82f), fontSize = 12.sp)
-                            Text("${alarms.count { it.status == "Pending" }} active", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Card(colors = CardDefaults.cardColors(containerColor = Blue), shape = RoundedCornerShape(24.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("YOUR ALARM OVERVIEW", color = Color.White.copy(alpha = .78f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                Text("${activeAlarms.size} upcoming", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Icon(Icons.Default.Notifications, null, tint = Color.White, modifier = Modifier.size(32.dp))
                         }
-                        Icon(Icons.Default.Notifications, null, tint = Color.White, modifier = Modifier.size(32.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(color = Color.White.copy(alpha = .16f), shape = RoundedCornerShape(12.dp)) {
+                                Text("${alarms.size} total", color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                            }
+                            Surface(color = Color.White.copy(alpha = .16f), shape = RoundedCornerShape(12.dp)) {
+                                Text("$completedAlarms completed", color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                if (nextAlarm != null) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp), elevation = CardDefaults.cardElevation(1.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(44.dp).background(Canvas, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Notifications, null, tint = Blue, modifier = Modifier.size(23.dp))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("NEXT ALARM", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                Text(nextAlarm.title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(SimpleDateFormat("EEE, d MMM • h:mm a", Locale.getDefault()).format(Date(nextAlarm.scheduledAt)), color = Muted, fontSize = 11.sp)
+                            }
+                            TextButton(onClick = { editingReminder = nextAlarm }) { Text("Edit") }
+                        }
                     }
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("All alarms", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { showCreate = true }) { Icon(Icons.Default.Add, null); Text("New alarm") }
+                    Column(Modifier.weight(1f)) {
+                        Text("Your alarms", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("Manage sound, vibration and timing.", color = Muted, fontSize = 11.sp)
+                    }
+                    Button(onClick = { showCreate = true }, shape = RoundedCornerShape(13.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp)) {
+                        Icon(Icons.Default.Add, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("New alarm", fontSize = 12.sp)
+                    }
                 }
+                Spacer(Modifier.height(8.dp))
                 if (alarms.isEmpty()) EmptyAgenda { showCreate = true }
                 else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(alarms, key = { it.id }) { item ->
