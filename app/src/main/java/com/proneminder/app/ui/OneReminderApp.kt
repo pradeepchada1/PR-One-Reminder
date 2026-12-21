@@ -1014,11 +1014,37 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
         LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.fillMaxWidth().height(260.dp), userScrollEnabled = false) {
             items(cells) { day ->
                 if (day == 0) Spacer(Modifier.size(42.dp)) else {
-                    val hasItems = reminders.any { r -> val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }; d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == day }
-                    Box(Modifier.padding(2.dp).size(38.dp).background(if (day == selectedDay) Blue else Color.Transparent, RoundedCornerShape(13.dp)).clickable { selectedDay = day }, contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(day.toString(), color = if (day == selectedDay) Color.White else Ink, fontWeight = if (day == selectedDay) FontWeight.Bold else FontWeight.Normal)
-                            if (hasItems) Box(Modifier.size(4.dp).background(if (day == selectedDay) Color.White else Blue, RoundedCornerShape(50)))
+                    val dayItemsCount = reminders.count { r ->
+                        val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }
+                        d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == day
+                    }
+                    val isToday = monthOffset == 0 && day == Calendar.getInstance().get(Calendar.DAY_OF_MONTH)
+                    Box(
+                        Modifier.padding(2.dp).size(38.dp)
+                            .background(if (day == selectedDay) Blue else Color.Transparent, RoundedCornerShape(13.dp))
+                            .clickable { selectedDay = day },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                day.toString(),
+                                color = if (day == selectedDay) Color.White else Ink,
+                                fontWeight = if (day == selectedDay || isToday) FontWeight.Bold else FontWeight.Normal
+                            )
+                            if (dayItemsCount > 0) {
+                                if (dayItemsCount == 1) {
+                                    Box(Modifier.size(4.dp).background(if (day == selectedDay) Color.White else Blue, RoundedCornerShape(50)))
+                                } else {
+                                    Text(
+                                        dayItemsCount.toString(),
+                                        color = if (day == selectedDay) Color.White else Blue,
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            } else if (isToday && day != selectedDay) {
+                                Box(Modifier.size(4.dp).background(Blue.copy(alpha = .35f), RoundedCornerShape(50)))
+                            }
                         }
                     }
                 }
@@ -1028,8 +1054,13 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Selected day", color = Muted, fontSize = 10.sp)
+                    Text("SELECTED DAY", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
                     Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Calendar.getInstance().apply { set(year, monthIndex, selectedDay) }.time), color = Ink, fontWeight = FontWeight.Bold)
+                    val selectedCount = reminders.count { r ->
+                        val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }
+                        d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == selectedDay
+                    }
+                    Text("$selectedCount ${if (selectedCount == 1) "schedule" else "schedules"}", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
                 TextButton(onClick = onAdd) { Icon(Icons.Default.Add, null); Text("Add") }
             }
