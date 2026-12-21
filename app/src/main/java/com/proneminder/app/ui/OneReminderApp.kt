@@ -695,8 +695,8 @@ fun OneReminderApp(database: ReminderDatabase) {
     var selectedAt by remember { mutableLongStateOf(cal.timeInMillis) }
     val dateText = SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(selectedAt))
     val timeText = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(selectedAt))
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("New schedule") }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Create a schedule", color = Ink, fontWeight = FontWeight.Bold) }, text = {
+        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             OutlinedTextField(title, { title = it }, label = { Text(if (entryType == "Trip") "Trip name" else "What do you need to remember?") }, singleLine = true)
             var typeExpanded by remember { mutableStateOf(false) }
             Box {
