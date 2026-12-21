@@ -23,6 +23,8 @@ import androidx.compose.material3.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
+import org.json.JSONArray
+import org.json.JSONObject
 import android.speech.RecognizerIntent
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -56,6 +58,26 @@ fun OneReminderApp(database: ReminderDatabase) {
     var showCreate by remember { mutableStateOf(false) }
     var quickText by remember { mutableStateOf("") }
     var quickPreview by remember { mutableStateOf<Reminder?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            val array = JSONArray()
+            reminders.forEach { item -> array.put(JSONObject().put("title", item.title).put("scheduledAt", item.scheduledAt).put("category", item.category).put("repeatRule", item.repeatRule).put("leadMinutes", item.leadMinutes).put("isAlarm", item.isAlarm).put("notes", item.notes).put("status", item.status).put("createdAt", item.createdAt)) }
+            val backup = JSONObject().put("app", "One Reminder").put("schemaVersion", 1).put("reminders", array)
+            try { context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(backup.toString(2)) } } catch (_: Exception) { }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: return@launch
+                val array = JSONObject(raw).getJSONArray("reminders")
+                for (i in 0 until array.length()) {
+                    val item = array.getJSONObject(i)
+                    database.reminderDao().insert(Reminder(title = item.getString("title"), scheduledAt = item.getLong("scheduledAt"), category = item.optString("category", "Personal"), repeatRule = item.optString("repeatRule", "Never"), leadMinutes = item.optInt("leadMinutes", 0), isAlarm = item.optBoolean("isAlarm", false), notes = item.optString("notes", ""), status = item.optString("status", "Pending"), createdAt = item.optLong("createdAt", System.currentTimeMillis())))
+                }
+            } catch (_: Exception) { }
+        }
+    }
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!spoken.isNullOrBlank()) quickText = spoken
@@ -128,6 +150,8 @@ fun OneReminderApp(database: ReminderDatabase) {
                 }
             } else if (page == "Calendar") {
                 CalendarPage(reminders = reminders, onAdd = { showCreate = true })
+            } else if (page == "Settings") {
+                SettingsPage(onExport = { exportLauncher.launch("one-reminder-backup.json") }, onImport = { importLauncher.launch(arrayOf("application/json")) })
             } else {
                 Text(page, color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
@@ -292,5 +316,21 @@ private fun nextRepeatTime(reminder: Reminder): Long {
         val selected = reminders.filter { r -> val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }; d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == selectedDay }.sortedBy { it.scheduledAt }
         if (selected.isEmpty()) Text("No schedules for this day.", color = Muted, fontSize = 13.sp)
         else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(selected, key = { it.id }) { ReminderRow(it, onComplete = {}, onDelete = {}) } }
+    }
+}
+
+@Composable private fun SettingsPage(onExport: () -> Unit, onImport: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Settings", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(18.dp)) {
+                Text("Local backup", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("Export your schedules to a JSON file or restore them on this device.", color = Muted, fontSize = 13.sp)
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text("Export backup") }
+                OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) { Text("Import backup") }
+            }
+        }
+        Text("Your reminders are stored locally on this device. Notification delivery and exact alarms depend on Android permissions and device settings.", color = Muted, fontSize = 12.sp)
     }
 }
