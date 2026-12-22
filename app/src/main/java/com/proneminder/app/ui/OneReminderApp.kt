@@ -123,37 +123,54 @@ fun OneReminderApp(database: ReminderDatabase) {
             try {
                 val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                     ?: throw IllegalStateException("The selected backup file could not be opened.")
+                require(raw.length <= 5 * 1024 * 1024) { "This backup is larger than the 5 MB safety limit." }
                 val root = JSONObject(raw)
-                require(root.optString("app", "One Reminder") == "One Reminder") { "This file is not a One Reminder backup." }
+                require(root.optString("app", "") == "One Reminder") { "This file is not a One Reminder backup." }
                 val schemaVersion = root.optInt("schemaVersion", 1)
                 require(schemaVersion in 1..3) { "This backup version is not supported." }
                 val array = root.optJSONArray("reminders")
                     ?: throw IllegalArgumentException("The backup is missing its schedules list.")
+                require(array.length() <= 5000) { "This backup contains too many schedules (maximum 5,000)." }
                 val restoredItems = ArrayList<Reminder>(array.length())
                 val allowedStatuses = setOf("Pending", "Paused", "Overdue", "Completed", "Cancelled")
+                val allowedRepeatRules = setOf("Never", "Daily", "Weekdays", "Weekly", "Selected weekdays", "Monthly", "Yearly", "Custom")
+                val allowedEntryTypes = setOf("Reminder", "Task", "Trip")
                 for (i in 0 until array.length()) {
                     val item = array.optJSONObject(i) ?: throw IllegalArgumentException("Schedule " + (i + 1) + " is not valid.")
                     val title = item.optString("title", "").trim()
                     val scheduledAt = if (item.has("scheduledAt") && !item.isNull("scheduledAt")) item.optLong("scheduledAt", -1L) else -1L
                     val status = item.optString("status", "Pending")
+                    val repeatRule = item.optString("repeatRule", "Never")
+                    val entryType = item.optString("entryType", "Reminder")
+                    val weekdays = item.optString("repeatWeekdays", "")
+                    val selectedWeekdays = weekdays.split(",").filter { it.isNotBlank() }.map { it.trim().toIntOrNull() ?: -1 }
                     val leadMinutes = item.optInt("leadMinutes", 0)
                     val repeatInterval = item.optInt("repeatInterval", 1)
                     val repeatCount = if (!item.has("repeatCount") || item.isNull("repeatCount")) null else item.optInt("repeatCount", -1)
+                    val repeatUntil = if (!item.has("repeatUntil") || item.isNull("repeatUntil")) null else item.optLong("repeatUntil", -1L)
+                    val completedOccurrences = item.optInt("completedOccurrences", 0)
+                    val createdAt = item.optLong("createdAt", System.currentTimeMillis())
                     val volume = item.optDouble("alarmVolume", 1.0)
                     require(title.isNotBlank()) { "Schedule " + (i + 1) + " has no title." }
                     require(scheduledAt > 0L) { "Schedule " + (i + 1) + " has an invalid date or time." }
                     require(status in allowedStatuses) { "Schedule " + (i + 1) + " has an unknown status." }
+                    require(repeatRule in allowedRepeatRules) { "Schedule " + (i + 1) + " has an unknown repeat pattern." }
+                    require(entryType in allowedEntryTypes) { "Schedule " + (i + 1) + " has an unknown schedule type." }
+                    require(createdAt > 0L) { "Schedule " + (i + 1) + " has an invalid creation date." }
+                    require(completedOccurrences >= 0) { "Schedule " + (i + 1) + " has an invalid completion count." }
+                    require(repeatUntil == null || repeatUntil > 0L) { "Schedule " + (i + 1) + " has an invalid repeat end date." }
+                    require(repeatRule != "Selected weekdays" || (selectedWeekdays.isNotEmpty() && selectedWeekdays.all { it in 1..7 } && selectedWeekdays.distinct().size == selectedWeekdays.size)) { "Schedule " + (i + 1) + " has invalid selected weekdays." }
                     require(leadMinutes in 0..10080) { "Schedule " + (i + 1) + " has an invalid alert lead time." }
                     require(repeatInterval in 1..365) { "Schedule " + (i + 1) + " has an invalid repeat interval." }
                     require(repeatCount == null || repeatCount > 0) { "Schedule " + (i + 1) + " has an invalid repeat limit." }
                     require(volume.isFinite() && volume in 0.0..1.0) { "Schedule " + (i + 1) + " has an invalid alarm volume." }
                     restoredItems += Reminder(title = title, scheduledAt = scheduledAt, category = item.optString("category", "Personal"),
-                        repeatRule = item.optString("repeatRule", "Never"), leadMinutes = leadMinutes, isAlarm = item.optBoolean("isAlarm", false),
-                        notes = item.optString("notes", ""), status = status, createdAt = item.optLong("createdAt", System.currentTimeMillis()),
-                        entryType = item.optString("entryType", "Reminder"), repeatInterval = repeatInterval,
-                        repeatWeekdays = item.optString("repeatWeekdays", ""),
-                        repeatUntil = if (!item.has("repeatUntil") || item.isNull("repeatUntil")) null else item.optLong("repeatUntil"),
-                        repeatCount = repeatCount, completedOccurrences = item.optInt("completedOccurrences", 0).coerceAtLeast(0),
+                        repeatRule = repeatRule, leadMinutes = leadMinutes, isAlarm = item.optBoolean("isAlarm", false),
+                        notes = item.optString("notes", ""), status = status, createdAt = createdAt,
+                        entryType = entryType, repeatInterval = repeatInterval,
+                        repeatWeekdays = weekdays,
+                        repeatUntil = repeatUntil,
+                        repeatCount = repeatCount, completedOccurrences = completedOccurrences,
                         alarmSoundUri = item.optString("alarmSoundUri", ""), alarmVibration = item.optBoolean("alarmVibration", true),
                         alarmVolume = volume.toFloat())
                 }
