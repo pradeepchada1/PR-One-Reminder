@@ -104,13 +104,13 @@ class RingingActivity : ComponentActivity() {
         ioScope.launch {
             val dao = ReminderDatabase.get(this@RingingActivity).reminderDao()
             val reminder = dao.getById(id)
-            if (reminder != null && (expectedAt <= 0L || reminder.scheduledAt == expectedAt) && reminder.snoozedUntil == null) {
-                val snoozed = reminder.copy(
-                    snoozedUntil = System.currentTimeMillis() + minutes * 60_000L + reminder.leadMinutes * 60_000L,
-                    status = "Pending"
-                )
-                dao.update(snoozed)
-                ReminderScheduler.schedule(this@RingingActivity, snoozed)
+            if (reminder != null && (expectedAt <= 0L || reminder.scheduledAt == expectedAt)) {
+                // Atomic update also protects against a notification action arriving at the same time.
+                val snoozedUntil = System.currentTimeMillis() + minutes * 60_000L
+                val changed = dao.snoozeIfNotAlreadySnoozed(id, reminder.scheduledAt, snoozedUntil)
+                if (changed == 1) {
+                    ReminderScheduler.schedule(this@RingingActivity, reminder.copy(snoozedUntil = snoozedUntil, status = "Pending"))
+                }
             }
             runOnUiThread { finishRinging(id) }
         }
