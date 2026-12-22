@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pronereminder.app.alarms.ReminderScheduler
 import com.pronereminder.app.data.ReminderDatabase
+import com.pronereminder.app.util.RecurrenceEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -116,8 +117,25 @@ class RingingActivity : ComponentActivity() {
 
     private fun dismissAlarm(id: Long) {
         ioScope.launch {
+            val dao = ReminderDatabase.get(this@RingingActivity).reminderDao()
+            val reminder = dao.getById(id)
             ReminderScheduler.cancel(this@RingingActivity, id)
-            ReminderDatabase.get(this@RingingActivity).reminderDao().setStatus(id, "Completed")
+            if (reminder != null && reminder.repeatRule != "Never") {
+                val nextAt = RecurrenceEngine.next(reminder)
+                if (nextAt != null) {
+                    val nextReminder = reminder.copy(
+                        scheduledAt = nextAt,
+                        completedOccurrences = reminder.completedOccurrences + 1,
+                        status = "Pending"
+                    )
+                    dao.update(nextReminder)
+                    ReminderScheduler.schedule(this@RingingActivity, nextReminder)
+                } else {
+                    dao.setStatus(id, "Completed")
+                }
+            } else {
+                dao.setStatus(id, "Completed")
+            }
             runOnUiThread { finishRinging(id) }
         }
     }
