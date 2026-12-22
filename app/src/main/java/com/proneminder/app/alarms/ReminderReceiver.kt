@@ -31,7 +31,6 @@ class ReminderReceiver : BroadcastReceiver() {
                     if (expectedAt > 0L && reminder.scheduledAt != expectedAt) return@launch
                     when (action) {
                         ACTION_SNOOZE -> {
-                            // Atomic compare-and-set prevents simultaneous taps from creating competing snooze times.
                             val now = System.currentTimeMillis()
                             val snoozedUntil = now + SNOOZE_MINUTES * 60_000L
                             val changed = dao.snoozeIfNotAlreadySnoozed(id, reminder.scheduledAt, now, snoozedUntil)
@@ -70,8 +69,32 @@ class ReminderReceiver : BroadcastReceiver() {
             return
         }
 
+        // AlarmManager can deliver an already-queued PendingIntent after a reminder
+        // was edited, paused, completed, or deleted. Validate the occurrence against
+        // Room before showing a notification or launching the full-screen alarm.
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val id = intent.getLongExtra("id", -1L)
+                if (id < 0L) return@launch
+                val dao = ReminderDatabase.get(context).reminderDao()
+                val reminder = dao.getById(id) ?: return@launch
+                val expectedAt = intent.getLongExtra("scheduledAt", -1L)
+                val now = System.currentTimeMillis()
+                if (expectedAt <= 0L || reminder.scheduledAt != expectedAt) return@launch
+                if (reminder.status != "Pending") return@launch
+                // A previous occurrence's original alarm must not interrupt an active snooze.
+                if (reminder.snoozedUntil?.let { it > now } == true) return@launch
+
+                showReminderAlert(context, intent, id)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    private fun showReminderAlert(context: Context, intent: Intent, id: Long) {
         NotificationHelper.createChannel(context)
-        val id = intent.getLongExtra("id", System.currentTimeMillis())
         val title = intent.getStringExtra("title") ?: "Your reminder"
         val isAlarm = intent.getBooleanExtra("alarm", false)
         val destination = if (isAlarm) Intent(context, RingingActivity::class.java) else Intent(context, MainActivity::class.java)
@@ -88,22 +111,13 @@ class ReminderReceiver : BroadcastReceiver() {
             .setFullScreenIntent(if (isAlarm) open else null, isAlarm)
 
         if (isAlarm) {
-            builder.addAction(
-                R.drawable.ic_one_reminder,
-                "Snooze 10 min",
-                actionPendingIntent(context, id, intent.getLongExtra("scheduledAt", -1L), ACTION_SNOOZE, 1)
-            )
-            builder.addAction(
-                R.drawable.ic_one_reminder,
-                "Dismiss",
-                actionPendingIntent(context, id, intent.getLongExtra("scheduledAt", -1L), ACTION_DISMISS, 2)
-            )
+            builder.addAction(R.drawable.ic_one_reminder, "Snooze 10 min",
+                actionPendingIntent(context, id, intent.getLongExtra("scheduledAt", -1L), ACTION_SNOOZE, 1))
+            builder.addAction(R.drawable.ic_one_reminder, "Dismiss",
+                actionPendingIntent(context, id, intent.getLongExtra("scheduledAt", -1L), ACTION_DISMISS, 2))
         } else {
-            builder.addAction(
-                R.drawable.ic_one_reminder,
-                "Complete",
-                actionPendingIntent(context, id, intent.getLongExtra("scheduledAt", -1L), ACTION_COMPLETE, 3)
-            )
+            builder.addAction(R.drawable.ic_one_reminder, "Complete",
+                actionPendingIntent(context, id, intent.getLongExtra("scheduledAt", -1L), ACTION_COMPLETE, 3))
         }
         try { NotificationManagerCompat.from(context).notify(id.toInt(), builder.build()) } catch (_: SecurityException) { }
         if (isAlarm) {
