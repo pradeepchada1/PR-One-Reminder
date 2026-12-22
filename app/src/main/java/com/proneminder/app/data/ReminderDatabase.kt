@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Reminder::class], version = 5, exportSchema = true)
+@Database(entities = [Reminder::class], version = 6, exportSchema = true)
 abstract class ReminderDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
 
@@ -45,6 +45,14 @@ abstract class ReminderDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE reminders ADD COLUMN recurrenceAnchorAt INTEGER DEFAULT 0")
+                // Existing schedules use their current occurrence as the safest available anchor.
+                db.execSQL("UPDATE reminders SET recurrenceAnchorAt = scheduledAt WHERE recurrenceAnchorAt IS NULL OR recurrenceAnchorAt <= 0")
+            }
+        }
+
         @Volatile private var INSTANCE: ReminderDatabase? = null
 
         fun get(context: Context): ReminderDatabase = INSTANCE ?: synchronized(this) {
@@ -52,7 +60,7 @@ abstract class ReminderDatabase : RoomDatabase() {
                 context.applicationContext,
                 ReminderDatabase::class.java,
                 "one_reminder.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { INSTANCE = it }
         }
     }
 }
