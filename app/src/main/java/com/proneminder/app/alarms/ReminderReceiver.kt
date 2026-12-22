@@ -137,7 +137,16 @@ class ReminderReceiver : BroadcastReceiver() {
             .putExtra("soundUri", reminder.alarmSoundUri)
             .putExtra("vibration", reminder.alarmVibration)
             .putExtra("volume", reminder.alarmVolume)
-        val open = PendingIntent.getActivity(context, id.toInt(), destination, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        // PendingIntent identity does not include extras. Bind the notification's
+        // open/full-screen action to this exact occurrence so an old notification
+        // cannot be silently retargeted when the same reminder advances.
+        destination.data = Uri.parse("onereminder://open/" + id + "/" + reminder.scheduledAt)
+        val open = PendingIntent.getActivity(
+            context,
+            id.toInt(),
+            destination,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val builder = NotificationCompat.Builder(context, NotificationHelper.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_one_reminder)
             .setContentTitle(title)
