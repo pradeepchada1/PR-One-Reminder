@@ -24,7 +24,15 @@ interface ReminderDao {
     @Query("UPDATE reminders SET snoozedUntil = :snoozedUntil, status = 'Pending' WHERE id = :id AND scheduledAt = :expectedAt AND (snoozedUntil IS NULL OR snoozedUntil <= 0) AND status IN ('Pending', 'Overdue')")
     suspend fun snoozeIfNotAlreadySnoozed(id: Long, expectedAt: Long, snoozedUntil: Long): Int
 
-    @Query("UPDATE reminders SET status = :status WHERE id = :id")
+    // Atomic occurrence transitions prevent concurrent notification/full-screen actions
+    // from advancing the same repeating reminder more than once.
+    @Query("UPDATE reminders SET scheduledAt = :nextAt, completedOccurrences = completedOccurrences + 1, snoozedUntil = NULL, status = 'Pending' WHERE id = :id AND scheduledAt = :expectedAt AND status IN ('Pending', 'Overdue')")
+    suspend fun advanceOccurrenceIfCurrent(id: Long, expectedAt: Long, nextAt: Long): Int
+
+    @Query("UPDATE reminders SET status = 'Completed', snoozedUntil = NULL WHERE id = :id AND scheduledAt = :expectedAt AND status IN ('Pending', 'Overdue')")
+    suspend fun completeOccurrenceIfCurrent(id: Long, expectedAt: Long): Int
+
+    @Query("UPDATE reminders SET status = :status, snoozedUntil = NULL WHERE id = :id")
     suspend fun setStatus(id: Long, status: String)
 
     @Query("UPDATE reminders SET status = 'Overdue' WHERE status = 'Pending' AND scheduledAt < :now AND repeatRule = 'Never'")
