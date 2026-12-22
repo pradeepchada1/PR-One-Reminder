@@ -326,7 +326,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                     ReminderRow(reminder, onComplete = { scope.launch {
                         ReminderScheduler.cancel(context, reminder.id)
                         if (reminder.repeatRule == "Never") database.reminderDao().setStatus(reminder.id, "Completed")
-                        else { val next = nextRepeatTime(reminder); if (next == null) database.reminderDao().setStatus(reminder.id, "Completed") else { val updated = reminder.copy(scheduledAt = next, status = "Pending", completedOccurrences = reminder.completedOccurrences + 1); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } }
+                        else { val next = nextRepeatTime(reminder); if (next == null) database.reminderDao().setStatus(reminder.id, "Completed") else { val updated = reminder.copy(scheduledAt = next, snoozedUntil = null, status = "Pending", completedOccurrences = reminder.completedOccurrences + 1); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } }
                     } }, onDelete = { scope.launch { ReminderScheduler.cancel(context, reminder.id); database.reminderDao().delete(reminder.id) } }, onEdit = { editingReminder = reminder })
                 }
                 if (upcoming.isNotEmpty()) {
@@ -341,7 +341,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                                 val next = nextRepeatTime(item)
                                 if (next == null) database.reminderDao().setStatus(item.id, "Completed")
                                 else {
-                                    val updated = item.copy(scheduledAt = next, status = "Pending", completedOccurrences = item.completedOccurrences + 1)
+                                    val updated = item.copy(scheduledAt = next, snoozedUntil = null, status = "Pending", completedOccurrences = item.completedOccurrences + 1)
                                     database.reminderDao().update(updated)
                                     ReminderScheduler.schedule(context, updated)
                                 }
@@ -351,7 +351,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                 }
             } else if (page == "Calendar") {
                 CalendarPage(reminders = reminders, onAdd = { showCreate = true },
-                    onComplete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); if (item.repeatRule == "Never") database.reminderDao().setStatus(item.id, "Completed") else { val next = nextRepeatTime(item); if (next == null) database.reminderDao().setStatus(item.id, "Completed") else { val updated = item.copy(scheduledAt = next, status = "Pending", completedOccurrences = item.completedOccurrences + 1); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } } } },
+                    onComplete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); if (item.repeatRule == "Never") database.reminderDao().setStatus(item.id, "Completed") else { val next = nextRepeatTime(item); if (next == null) database.reminderDao().setStatus(item.id, "Completed") else { val updated = item.copy(scheduledAt = next, snoozedUntil = null, status = "Pending", completedOccurrences = item.completedOccurrences + 1); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } } } },
                     onDelete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }, onEdit = { reminder -> editingReminder = reminder })
             } else if (page == "My Plans") {
                 Text("Your plans", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
@@ -817,7 +817,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                     .put("checklist", checklistArray)
                     .put("returnAt", if (returnEnabled) returnAt else 0L)
                     .toString()
-                onSave(reminder.copy(scheduledAt = departureAt, notes = notes), if (returnEnabled) returnAt else null)
+                onSave(reminder.copy(scheduledAt = departureAt, snoozedUntil = null, notes = notes), if (returnEnabled) returnAt else null)
             }) { Text("Save trip") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
