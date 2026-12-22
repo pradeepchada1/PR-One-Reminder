@@ -106,7 +106,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                         .put("repeatUntil", item.repeatUntil ?: JSONObject.NULL).put("repeatCount", item.repeatCount ?: JSONObject.NULL)
                         .put("completedOccurrences", item.completedOccurrences).put("alarmSoundUri", item.alarmSoundUri)
                          .put("alarmVibration", item.alarmVibration).put("alarmVolume", item.alarmVolume)
-                        .put("snoozedUntil", item.snoozedUntil ?: JSONObject.NULL))
+                        .put("snoozedUntil", item.snoozedUntil?.takeIf { it > 0L } ?: JSONObject.NULL))
                 }
                 val backup = JSONObject().put("app", "One Reminder").put("schemaVersion", 4)
                     .put("exportedAt", System.currentTimeMillis()).put("reminders", array)
@@ -428,7 +428,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                                 scope.launch {
                                     if (item.status == "Paused") {
                                         val now = System.currentTimeMillis()
-                                        val activeSnooze = item.snoozedUntil?.takeIf { it > now }
+                                        val activeSnooze = item.snoozedUntil?.takeIf { it > now && it > 0L }
                                         val resumeAt = activeSnooze ?: item.scheduledAt
                                         val resumed = item.copy(
                                             status = if (resumeAt <= now) "Overdue" else "Pending",
@@ -1021,7 +1021,8 @@ fun OneReminderApp(database: ReminderDatabase) {
 
 @Composable private fun ReminderRow(reminder: Reminder, onComplete: () -> Unit, onDelete: () -> Unit, onEdit: () -> Unit, onPauseToggle: (() -> Unit)? = null) {
     // Show the temporary snooze time to the user while retaining scheduledAt as the recurrence anchor.
-    val displayAt = reminder.snoozedUntil ?: reminder.scheduledAt
+    val activeSnooze = reminder.snoozedUntil?.takeIf { it > 0L }
+    val displayAt = activeSnooze ?: reminder.scheduledAt
     val time = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(displayAt))
     val date = SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(displayAt))
     val isDone = reminder.status == "Completed"
@@ -1046,8 +1047,8 @@ fun OneReminderApp(database: ReminderDatabase) {
                         Text(if (reminder.isAlarm) "ALARM" else reminder.entryType.uppercase(), Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        reminder.category + " • " + if (reminder.snoozedUntil != null) "Snoozed" else reminder.status,
-                        color = if (reminder.snoozedUntil != null) Blue else Muted,
+                        reminder.category + " • " + if (activeSnooze != null) "Snoozed" else reminder.status,
+                        color = if (activeSnooze != null) Blue else Muted,
                         fontSize = 10.sp,
                         maxLines = 1
                     )
