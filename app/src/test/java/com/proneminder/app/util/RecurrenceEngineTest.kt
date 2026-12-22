@@ -83,6 +83,26 @@ class RecurrenceEngineTest {
     }
 
     @Test
+    fun weekdaysRecurrenceSkipsWeekendAndPreservesLocalTimeAcrossDst() {
+        TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
+        val start = localDate(2027, Calendar.MARCH, 12, 9, 0)
+        val expected = localDate(2027, Calendar.MARCH, 15, 9, 0)
+
+        assertEquals(expected, RecurrenceEngine.next(reminder(start, "Weekdays")))
+        assertEquals(71L * 60L * 60L * 1000L, expected - start)
+    }
+
+    @Test
+    fun twoWeekIntervalPreservesLocalTimeAcrossSpringDstChange() {
+        TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
+        val start = localDate(2027, Calendar.MARCH, 7, 9, 0)
+        val expected = localDate(2027, Calendar.MARCH, 21, 9, 0)
+
+        assertEquals(expected, RecurrenceEngine.next(reminder(start, "Weekly", repeatInterval = 2)))
+        assertEquals(335L * 60L * 60L * 1000L, expected - start)
+    }
+
+    @Test
     fun monthlyOccurrenceClampsAtEndOfShortMonth() {
         val start = date(2027, Calendar.JANUARY, 31, 8, 0)
         assertEquals(date(2027, Calendar.FEBRUARY, 28, 8, 0), RecurrenceEngine.next(reminder(start, "Monthly")))
