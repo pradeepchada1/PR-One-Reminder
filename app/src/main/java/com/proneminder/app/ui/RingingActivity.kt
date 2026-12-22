@@ -158,7 +158,14 @@ class RingingActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        // The vibration waveform repeats until explicitly cancelled. Always stop it
+        // when Android destroys the ringing screen, including unexpected teardown.
         ringtone?.stop()
+        try {
+            (getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)?.cancel()
+        } catch (_: Exception) {
+            // Cleanup must never prevent the activity from being destroyed.
+        }
         super.onDestroy()
     }
 }
