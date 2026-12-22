@@ -104,7 +104,7 @@ class RingingActivity : ComponentActivity() {
         ioScope.launch {
             val dao = ReminderDatabase.get(this@RingingActivity).reminderDao()
             val reminder = dao.getById(id)
-            if (reminder != null && (expectedAt <= 0L || reminder.scheduledAt == expectedAt)) {
+            if (reminder != null && expectedAt > 0L && reminder.scheduledAt == expectedAt) {
                 // Atomic update also protects against a notification action arriving at the same time.
                 val now = System.currentTimeMillis()
                 val snoozedUntil = now + minutes * 60_000L
@@ -121,7 +121,7 @@ class RingingActivity : ComponentActivity() {
         ioScope.launch {
             val dao = ReminderDatabase.get(this@RingingActivity).reminderDao()
             val reminder = dao.getById(id)
-            if (reminder != null && expectedAt > 0L && reminder.scheduledAt != expectedAt) {
+            if (reminder == null || expectedAt <= 0L || reminder.scheduledAt != expectedAt) {
                 runOnUiThread { finishRinging(id) }
                 return@launch
             }
