@@ -259,7 +259,20 @@ fun OneReminderApp(database: ReminderDatabase) {
                     Spacer(Modifier.height(12.dp))
                     Text("Coming up", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     upcoming.forEach { item ->
-                        ReminderRow(item, onComplete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().setStatus(item.id, "Completed") } }, onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }, onEdit = { editingReminder = item })
+                        ReminderRow(item, onComplete = { scope.launch {
+                            ReminderScheduler.cancel(context, item.id)
+                            if (item.repeatRule == "Never") {
+                                database.reminderDao().setStatus(item.id, "Completed")
+                            } else {
+                                val next = nextRepeatTime(item)
+                                if (next == null) database.reminderDao().setStatus(item.id, "Completed")
+                                else {
+                                    val updated = item.copy(scheduledAt = next, status = "Pending", completedOccurrences = item.completedOccurrences + 1)
+                                    database.reminderDao().update(updated)
+                                    ReminderScheduler.schedule(context, updated)
+                                }
+                            }
+                        } }, onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }, onEdit = { editingReminder = item })
                     }
                 }
             } else if (page == "Calendar") {
