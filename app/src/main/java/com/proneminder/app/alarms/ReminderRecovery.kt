@@ -32,7 +32,11 @@ object ReminderRecovery {
 
             // The original due occurrence is missed too. Count it once, then count
             // each additional past occurrence while searching for the next future one.
-            var cursor = original
+            // Keep one stable anchor throughout the entire catch-up loop so a short
+            // month (or a non-leap year) cannot permanently shift the recurrence date.
+            var cursor = original.copy(
+                recurrenceAnchorAt = original.recurrenceAnchorAt ?: original.scheduledAt
+            )
             var missedOccurrences = 1
             var candidate = RecurrenceEngine.next(cursor)
 
