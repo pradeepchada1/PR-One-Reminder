@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Reminder::class], version = 3, exportSchema = true)
+@Database(entities = [Reminder::class], version = 4, exportSchema = true)
 abstract class ReminderDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
 
@@ -31,6 +31,12 @@ abstract class ReminderDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE reminders ADD COLUMN snoozedUntil INTEGER DEFAULT 0")
+            }
+        }
+
         @Volatile private var INSTANCE: ReminderDatabase? = null
 
         fun get(context: Context): ReminderDatabase = INSTANCE ?: synchronized(this) {
@@ -38,7 +44,7 @@ abstract class ReminderDatabase : RoomDatabase() {
                 context.applicationContext,
                 ReminderDatabase::class.java,
                 "one_reminder.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
         }
     }
 }
