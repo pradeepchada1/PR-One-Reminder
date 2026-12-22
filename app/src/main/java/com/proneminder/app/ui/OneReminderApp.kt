@@ -106,9 +106,10 @@ fun OneReminderApp(database: ReminderDatabase) {
                         .put("repeatUntil", item.repeatUntil ?: JSONObject.NULL).put("repeatCount", item.repeatCount ?: JSONObject.NULL)
                         .put("completedOccurrences", item.completedOccurrences).put("alarmSoundUri", item.alarmSoundUri)
                          .put("alarmVibration", item.alarmVibration).put("alarmVolume", item.alarmVolume)
-                        .put("snoozedUntil", item.snoozedUntil?.takeIf { it > 0L } ?: JSONObject.NULL))
+                        .put("snoozedUntil", item.snoozedUntil?.takeIf { it > 0L } ?: JSONObject.NULL)
+                        .put("recurrenceAnchorAt", item.recurrenceAnchorAt ?: item.scheduledAt))
                 }
-                val backup = JSONObject().put("app", "One Reminder").put("schemaVersion", 4)
+                val backup = JSONObject().put("app", "One Reminder").put("schemaVersion", 5)
                     .put("exportedAt", System.currentTimeMillis()).put("reminders", array)
                 val output = context.contentResolver.openOutputStream(uri)
                     ?: throw IllegalStateException("The selected file could not be opened.")
@@ -128,7 +129,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                 val root = JSONObject(raw)
                 require(root.optString("app", "") == "One Reminder") { "This file is not a One Reminder backup." }
                 val schemaVersion = root.optInt("schemaVersion", 1)
-                require(schemaVersion in 1..4) { "This backup version is not supported." }
+                require(schemaVersion in 1..5) { "This backup version is not supported." }
                 val array = root.optJSONArray("reminders")
                     ?: throw IllegalArgumentException("The backup is missing its schedules list.")
                 require(array.length() <= 5000) { "This backup contains too many schedules (maximum 5,000)." }
@@ -175,7 +176,8 @@ fun OneReminderApp(database: ReminderDatabase) {
                         repeatUntil = repeatUntil,
                         repeatCount = repeatCount, completedOccurrences = completedOccurrences,
                         alarmSoundUri = item.optString("alarmSoundUri", ""), alarmVibration = item.optBoolean("alarmVibration", true),
-                        alarmVolume = volume.toFloat(), snoozedUntil = snoozedUntil)
+                        alarmVolume = volume.toFloat(), snoozedUntil = snoozedUntil,
+                        recurrenceAnchorAt = item.optLong("recurrenceAnchorAt", scheduledAt).takeIf { it > 0L } ?: scheduledAt)
                 }
                 val ids = database.reminderDao().insertAll(restoredItems)
                 restoredItems.forEachIndexed { index, item -> if (item.status == "Pending") ReminderScheduler.schedule(context, item.copy(id = ids[index])) }
