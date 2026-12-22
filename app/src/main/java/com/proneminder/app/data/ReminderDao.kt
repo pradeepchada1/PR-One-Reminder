@@ -14,6 +14,9 @@ interface ReminderDao {
     @Insert
     suspend fun insert(reminder: Reminder): Long
 
+    @Insert
+    suspend fun insertAll(reminders: List<Reminder>): List<Long>
+
     @Update
     suspend fun update(reminder: Reminder)
 
