@@ -38,7 +38,7 @@ object ReminderRecovery {
                 candidate = RecurrenceEngine.next(cursor)
             }
 
-            if (candidate != null) {
+            if (candidate != null && candidate > now) {
                 val recovered = cursor.copy(
                     scheduledAt = candidate,
                     completedOccurrences = cursor.completedOccurrences + 1,
@@ -46,6 +46,11 @@ object ReminderRecovery {
                 )
                 dao.update(recovered)
                 ReminderScheduler.schedule(context, recovered)
+            } else if (candidate != null) {
+                // The catch-up safety cap was reached while occurrences were still past.
+                // Keep the reminder visible for review instead of leaving it unschedulable.
+                dao.update(cursor.copy(status = "Overdue"))
+                ReminderScheduler.cancel(context, original.id)
             } else {
                 dao.setStatus(original.id, "Completed")
                 ReminderScheduler.cancel(context, original.id)
