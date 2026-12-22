@@ -943,6 +943,11 @@ fun OneReminderApp(database: ReminderDatabase) {
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(end = 8.dp)) {
                 IconButton(onClick = onEdit) { Icon(Icons.Default.Settings, "Edit schedule", tint = Blue) }
+                if (reminder.status == "Overdue") {
+                    TextButton(onClick = onEdit, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
+                        Text("Reschedule", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
                 if (!isDone && reminder.status != "Paused") IconButton(onClick = onComplete) { Icon(Icons.Default.CheckCircle, "Complete", tint = Color(0xFF2EAA78)) }
                 if (onPauseToggle != null && !isDone) {
                     IconButton(onClick = onPauseToggle) {
