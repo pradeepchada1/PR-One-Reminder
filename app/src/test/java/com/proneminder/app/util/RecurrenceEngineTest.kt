@@ -36,9 +36,23 @@ class RecurrenceEngineTest {
     }
 
     @Test
-    fun yearlyOccurrenceClampsLeapDayInNonLeapYear() {
+    fun monthlyOccurrenceReturnsToAnchorDayAfterShortMonth() {
+        val start = date(2027, Calendar.JANUARY, 31, 8, 0)
+        val first = RecurrenceEngine.next(reminder(start, "Monthly"))!!
+        assertEquals(date(2027, Calendar.FEBRUARY, 28, 8, 0), first)
+        assertEquals(
+            date(2027, Calendar.MARCH, 31, 8, 0),
+            RecurrenceEngine.next(reminder(first, "Monthly", completedOccurrences = 1, recurrenceAnchorAt = start))
+        )
+    }
+
+    @Test
+    fun yearlyLeapDayReturnsToFebruaryTwentyNinthInLeapYear() {
         val start = date(2024, Calendar.FEBRUARY, 29, 7, 15)
-        assertEquals(date(2025, Calendar.FEBRUARY, 28, 7, 15), RecurrenceEngine.next(reminder(start, "Yearly")))
+        assertEquals(
+            date(2028, Calendar.FEBRUARY, 29, 7, 15),
+            RecurrenceEngine.next(reminder(start, "Yearly", completedOccurrences = 3, recurrenceAnchorAt = start))
+        )
     }
 
     @Test
@@ -69,7 +83,8 @@ class RecurrenceEngineTest {
         repeatWeekdays: String = "",
         repeatUntil: Long? = null,
         repeatCount: Int? = null,
-        completedOccurrences: Int = 0
+        completedOccurrences: Int = 0,
+        recurrenceAnchorAt: Long? = null
     ) = Reminder(
         title = "Test",
         scheduledAt = scheduledAt,
@@ -78,7 +93,8 @@ class RecurrenceEngineTest {
         repeatWeekdays = repeatWeekdays,
         repeatUntil = repeatUntil,
         repeatCount = repeatCount,
-        completedOccurrences = completedOccurrences
+        completedOccurrences = completedOccurrences,
+        recurrenceAnchorAt = recurrenceAnchorAt
     )
 
     private fun date(year: Int, month: Int, day: Int, hour: Int, minute: Int): Long =
