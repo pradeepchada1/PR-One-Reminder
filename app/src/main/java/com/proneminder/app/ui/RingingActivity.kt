@@ -47,6 +47,7 @@ class RingingActivity : ComponentActivity() {
         }
         val title = intent.getStringExtra("title") ?: "One Reminder"
         val id = intent.getLongExtra("id", -1L)
+        val scheduledAt = intent.getLongExtra("scheduledAt", -1L)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val configuredSound = intent.getStringExtra("soundUri").orEmpty()
         val uri = configuredSound.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
@@ -82,14 +83,14 @@ class RingingActivity : ComponentActivity() {
                     }
                     Spacer(Modifier.height(24.dp))
                     Button(
-                        onClick = { if (!working && id >= 0L) { working = true; snoozeAlarm(id, snooze) } },
+                        onClick = { if (!working && id >= 0L) { working = true; snoozeAlarm(id, scheduledAt, snooze) } },
                         enabled = !working && id >= 0L,
                         modifier = Modifier.fillMaxWidth().height(54.dp),
                         shape = RoundedCornerShape(18.dp)
                     ) { Text(if (working) "Please wait…" else "Snooze", fontSize = 17.sp) }
                     Spacer(Modifier.height(12.dp))
                     OutlinedButton(
-                        onClick = { if (!working && id >= 0L) { working = true; dismissAlarm(id) } },
+                        onClick = { if (!working && id >= 0L) { working = true; dismissAlarm(id, scheduledAt) } },
                         enabled = !working && id >= 0L,
                         modifier = Modifier.fillMaxWidth().height(54.dp),
                         shape = RoundedCornerShape(18.dp)
@@ -99,11 +100,11 @@ class RingingActivity : ComponentActivity() {
         }
     }
 
-    private fun snoozeAlarm(id: Long, minutes: Int) {
+    private fun snoozeAlarm(id: Long, expectedAt: Long, minutes: Int) {
         ioScope.launch {
             val dao = ReminderDatabase.get(this@RingingActivity).reminderDao()
             val reminder = dao.getById(id)
-            if (reminder != null) {
+            if (reminder != null && (expectedAt <= 0L || reminder.scheduledAt == expectedAt)) {
                 val snoozed = reminder.copy(
                     scheduledAt = System.currentTimeMillis() + minutes * 60_000L + reminder.leadMinutes * 60_000L,
                     status = "Pending"
@@ -115,10 +116,14 @@ class RingingActivity : ComponentActivity() {
         }
     }
 
-    private fun dismissAlarm(id: Long) {
+    private fun dismissAlarm(id: Long, expectedAt: Long) {
         ioScope.launch {
             val dao = ReminderDatabase.get(this@RingingActivity).reminderDao()
             val reminder = dao.getById(id)
+            if (reminder != null && expectedAt > 0L && reminder.scheduledAt != expectedAt) {
+                runOnUiThread { finishRinging(id) }
+                return@launch
+            }
             ReminderScheduler.cancel(this@RingingActivity, id)
             if (reminder != null && reminder.repeatRule != "Never") {
                 val nextAt = RecurrenceEngine.next(reminder)
