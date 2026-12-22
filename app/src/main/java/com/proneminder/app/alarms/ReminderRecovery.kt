@@ -14,7 +14,7 @@ object ReminderRecovery {
         val now = System.currentTimeMillis()
 
         dao.pendingAll().forEach { original ->
-            if (original.snoozedUntil != null) {
+            if (original.snoozedUntil != null && original.snoozedUntil > 0L) {
                 // A snooze is a temporary alert time; never use it to advance the recurrence anchor.
                 ReminderScheduler.schedule(context, original)
                 return@forEach
