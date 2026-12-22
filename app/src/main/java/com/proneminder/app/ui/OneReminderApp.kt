@@ -1001,6 +1001,15 @@ fun OneReminderApp(database: ReminderDatabase) {
     val returnAt = plan?.optLong("returnAt", 0L) ?: 0L
     val hasReturn = returnAt > 0L
     val companions = plan?.optString("companions", "").orEmpty()
+    val origin = plan?.optString("origin", "").orEmpty()
+    val transport = plan?.optString("transport", "").orEmpty()
+    val carrier = plan?.optString("carrier", "").orEmpty()
+    val bookingReference = plan?.optString("bookingReference", "").orEmpty()
+    val stayName = plan?.optString("stayName", "").orEmpty()
+    val budgetCurrency = plan?.optString("budgetCurrency", "INR").orEmpty()
+    val budget = plan?.optString("budget", "").orEmpty()
+    val expenses = plan?.optJSONArray("expenses")
+    val spent = if (expenses == null) 0.0 else (0 until expenses.length()).sumOf { expenses.optJSONObject(it)?.optString("amount", "0")?.replace(",", "")?.toDoubleOrNull() ?: 0.0 }
     val dayCount = plan?.optJSONArray("days")?.length() ?: 0
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(22.dp), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1021,7 +1030,12 @@ fun OneReminderApp(database: ReminderDatabase) {
                 )
                 if (dayCount > 0) Text("$dayCount itinerary days", color = Muted, fontSize = 12.sp)
             }
+            if (origin.isNotBlank()) Text("From: $origin", color = Muted, fontSize = 12.sp)
+            if (transport.isNotBlank()) Text("By $transport" + if (carrier.isNotBlank()) " · $carrier" else "", color = Muted, fontSize = 12.sp)
+            if (bookingReference.isNotBlank()) Text("Booking ref: $bookingReference", color = Muted, fontSize = 12.sp)
+            if (stayName.isNotBlank()) Text("Stay: $stayName", color = Muted, fontSize = 12.sp)
             if (companions.isNotBlank()) Text("Travelling with: $companions", color = Muted, fontSize = 12.sp)
+            if (budget.isNotBlank()) Text("Budget: $budgetCurrency $budget · Spent: " + String.format(Locale.getDefault(), "%.2f", spent), color = if (budget.replace(",", "").toDoubleOrNull()?.let { spent > it } == true) Color(0xFFB4533C) else Muted, fontSize = 12.sp)
             if (total > 0) Text("$done of $total checklist items", color = Muted, fontSize = 12.sp)
             if (total > 0) {
                 LinearProgressIndicator(progress = { done.toFloat() / total.toFloat() }, modifier = Modifier.fillMaxWidth(), color = Blue, trackColor = Canvas)
