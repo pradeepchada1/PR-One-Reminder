@@ -25,8 +25,8 @@ object ReminderRecovery {
             }
 
             if (original.repeatRule == "Never") {
-                dao.setStatus(original.id, "Overdue")
-                ReminderScheduler.cancel(context, original.id)
+                val changed = dao.markOneTimeOverdueIfCurrent(original.id, original.scheduledAt)
+                if (changed == 1) ReminderScheduler.cancel(context, original.id)
                 return@forEach
             }
 
@@ -56,18 +56,18 @@ object ReminderRecovery {
                     }
                 }
                 candidate == null -> {
-                    dao.completeRecoveredOccurrencesIfCurrent(
+                    val changed = dao.completeRecoveredOccurrencesIfCurrent(
                         original.id, original.scheduledAt, missedOccurrences
                     )
-                    ReminderScheduler.cancel(context, original.id)
+                    if (changed == 1) ReminderScheduler.cancel(context, original.id)
                 }
                 else -> {
                     // The catch-up safety cap was reached while occurrences were still past.
                     // Keep the last missed occurrence visible for review, without racing user actions.
-                    dao.keepRecoveryOverdueIfCurrent(
+                    val changed = dao.keepRecoveryOverdueIfCurrent(
                         original.id, original.scheduledAt, cursor.scheduledAt, missedOccurrences
                     )
-                    ReminderScheduler.cancel(context, original.id)
+                    if (changed == 1) ReminderScheduler.cancel(context, original.id)
                 }
             }
         }
