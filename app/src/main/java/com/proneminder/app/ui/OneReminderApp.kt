@@ -586,7 +586,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                                 scope.launch {
                                     if (item.status == "Paused") {
                                         val now = System.currentTimeMillis()
-                                        val activeSnooze = item.snoozedUntil?.takeIf { it > now }
+                                        val activeSnooze = item.snoozedUntil?.takeIf { it > now && it > 0L }
                                         val resumeAt = activeSnooze ?: item.scheduledAt
                                         val resumed = item.copy(
                                             status = if (resumeAt <= now) "Overdue" else "Pending",
