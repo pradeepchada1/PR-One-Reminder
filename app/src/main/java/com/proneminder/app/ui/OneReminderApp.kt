@@ -427,7 +427,13 @@ fun OneReminderApp(database: ReminderDatabase) {
                             onPauseToggle = {
                                 scope.launch {
                                     if (item.status == "Paused") {
-                                        val resumed = item.copy(status = if (item.scheduledAt < System.currentTimeMillis()) "Overdue" else "Pending")
+                                        val now = System.currentTimeMillis()
+                                        val activeSnooze = item.snoozedUntil?.takeIf { it > now }
+                                        val resumeAt = activeSnooze ?: item.scheduledAt
+                                        val resumed = item.copy(
+                                            status = if (resumeAt <= now) "Overdue" else "Pending",
+                                            snoozedUntil = activeSnooze
+                                        )
                                         database.reminderDao().update(resumed)
                                         if (resumed.status == "Pending") ReminderScheduler.schedule(context, resumed)
                                     } else {
@@ -579,7 +585,13 @@ fun OneReminderApp(database: ReminderDatabase) {
                             onPauseToggle = {
                                 scope.launch {
                                     if (item.status == "Paused") {
-                                        val resumed = item.copy(status = if (item.scheduledAt < System.currentTimeMillis()) "Overdue" else "Pending")
+                                        val now = System.currentTimeMillis()
+                                        val activeSnooze = item.snoozedUntil?.takeIf { it > now }
+                                        val resumeAt = activeSnooze ?: item.scheduledAt
+                                        val resumed = item.copy(
+                                            status = if (resumeAt <= now) "Overdue" else "Pending",
+                                            snoozedUntil = activeSnooze
+                                        )
                                         database.reminderDao().update(resumed)
                                         if (resumed.status == "Pending") ReminderScheduler.schedule(context, resumed)
                                     } else {
