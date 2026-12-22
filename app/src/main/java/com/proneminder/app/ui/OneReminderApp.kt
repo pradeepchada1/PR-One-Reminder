@@ -1,5 +1,7 @@
 package com.pronereminder.app.ui
 
+import android.Manifest
+import android.app.AlarmManager
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.background
@@ -29,6 +31,11 @@ import androidx.compose.material3.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import android.speech.RecognizerIntent
@@ -60,6 +67,18 @@ private val Canvas = Color(0xFFF3F8FE)
 fun OneReminderApp(database: ReminderDatabase) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var notificationsAllowed by remember {
+        mutableStateOf(Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+    }
+    var exactAlarmsAllowed by remember {
+        mutableStateOf(Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms())
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        notificationsAllowed = it || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    }
+    val exactAlarmSettingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        exactAlarmsAllowed = Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+    }
     val reminders by database.reminderDao().observeAll().collectAsState(initial = emptyList())
     LaunchedEffect(Unit) { val now = System.currentTimeMillis(); database.reminderDao().markOneTimeOverdue(now); database.reminderDao().pendingAfter(now).forEach { ReminderScheduler.schedule(context, it) } }
     var page by remember { mutableStateOf("Home") }
@@ -311,7 +330,23 @@ fun OneReminderApp(database: ReminderDatabase) {
                     }
                 }
             } else if (page == "Settings") {
-                SettingsPage(onExport = { exportLauncher.launch("one-reminder-backup.json") }, onImport = { importLauncher.launch(arrayOf("application/json")) })
+                SettingsPage(
+                    notificationsAllowed = notificationsAllowed,
+                    exactAlarmsAllowed = exactAlarmsAllowed,
+                    onRequestNotifications = {
+                        if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        else notificationsAllowed = true
+                    },
+                    onOpenNotificationSettings = {
+                        exactAlarmSettingsLauncher.launch(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                    },
+                    onRequestExactAlarms = {
+                        if (Build.VERSION.SDK_INT >= 31) exactAlarmSettingsLauncher.launch(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
+                        else exactAlarmsAllowed = true
+                    },
+                    onExport = { exportLauncher.launch("one-reminder-backup.json") },
+                    onImport = { importLauncher.launch(arrayOf("application/json")) }
+                )
             } else if (page == "Alarms") {
                 val alarms = reminders.filter { it.isAlarm }.sortedBy { it.scheduledAt }
                 val now = System.currentTimeMillis()
@@ -1162,9 +1197,32 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
     }
 }
 
-@Composable private fun SettingsPage(onExport: () -> Unit, onImport: () -> Unit) {
+@Composable private fun SettingsPage(notificationsAllowed: Boolean, exactAlarmsAllowed: Boolean, onRequestNotifications: () -> Unit, onOpenNotificationSettings: () -> Unit, onRequestExactAlarms: () -> Unit, onExport: () -> Unit, onImport: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Settings", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Reliable alerts", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("Allow these Android permissions so reminders and alarms can reach you on time.", color = Muted, fontSize = 12.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Notifications", color = Ink, fontWeight = FontWeight.SemiBold)
+                        Text(if (notificationsAllowed) "Allowed on this device" else "Currently blocked", color = if (notificationsAllowed) Color(0xFF23845B) else Color(0xFFB56A24), fontSize = 11.sp)
+                    }
+                    if (notificationsAllowed) TextButton(onClick = onOpenNotificationSettings) { Text("Settings") }
+                    else Button(onClick = onRequestNotifications) { Text("Allow") }
+                }
+                Divider(color = Canvas)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Exact alarms", color = Ink, fontWeight = FontWeight.SemiBold)
+                        Text(if (exactAlarmsAllowed) "Exact scheduling available" else "Android may delay scheduled alerts", color = if (exactAlarmsAllowed) Color(0xFF23845B) else Color(0xFFB56A24), fontSize = 11.sp)
+                    }
+                    if (exactAlarmsAllowed) Text("Ready", color = Color(0xFF23845B), fontWeight = FontWeight.SemiBold)
+                    else Button(onClick = onRequestExactAlarms) { Text("Enable") }
+                }
+            }
+        }
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(18.dp)) {
                 Text("Local backup", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
