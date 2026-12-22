@@ -50,6 +50,39 @@ class RecurrenceEngineTest {
     }
 
     @Test
+    fun weeklyRecurrencePreservesLocalTimeAcrossSpringDstChange() {
+        TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
+        val start = localDate(2027, Calendar.MARCH, 7, 9, 0)
+        val expected = localDate(2027, Calendar.MARCH, 14, 9, 0)
+
+        assertEquals(expected, RecurrenceEngine.next(reminder(start, "Weekly")))
+        assertEquals(167L * 60L * 60L * 1000L, expected - start)
+    }
+
+    @Test
+    fun customMultiDayRecurrencePreservesLocalTimeAcrossSpringDstChange() {
+        TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
+        val start = localDate(2027, Calendar.MARCH, 12, 9, 0)
+        val expected = localDate(2027, Calendar.MARCH, 15, 9, 0)
+
+        assertEquals(expected, RecurrenceEngine.next(reminder(start, "Custom", repeatInterval = 3)))
+        assertEquals(71L * 60L * 60L * 1000L, expected - start)
+    }
+
+    @Test
+    fun selectedWeekdayRecurrencePreservesLocalTimeAcrossSpringDstChange() {
+        TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
+        val start = localDate(2027, Calendar.MARCH, 12, 9, 0)
+        val expected = localDate(2027, Calendar.MARCH, 15, 9, 0)
+
+        assertEquals(
+            expected,
+            RecurrenceEngine.next(reminder(start, "Selected weekdays", repeatWeekdays = Calendar.MONDAY.toString()))
+        )
+        assertEquals(71L * 60L * 60L * 1000L, expected - start)
+    }
+
+    @Test
     fun monthlyOccurrenceClampsAtEndOfShortMonth() {
         val start = date(2027, Calendar.JANUARY, 31, 8, 0)
         assertEquals(date(2027, Calendar.FEBRUARY, 28, 8, 0), RecurrenceEngine.next(reminder(start, "Monthly")))
