@@ -47,12 +47,44 @@ class RecurrenceEngineTest {
     }
 
     @Test
+    fun monthlyCatchUpKeepsAnchorAcrossMultipleMissedOccurrences() {
+        val anchor = date(2027, Calendar.JANUARY, 31, 8, 0)
+        var cursor = reminder(anchor, "Monthly").copy(recurrenceAnchorAt = anchor)
+        val expected = listOf(
+            date(2027, Calendar.FEBRUARY, 28, 8, 0),
+            date(2027, Calendar.MARCH, 31, 8, 0),
+            date(2027, Calendar.APRIL, 30, 8, 0),
+            date(2027, Calendar.MAY, 31, 8, 0)
+        )
+        expected.forEach { next ->
+            assertEquals(next, RecurrenceEngine.next(cursor))
+            cursor = cursor.copy(scheduledAt = next, completedOccurrences = cursor.completedOccurrences + 1)
+        }
+    }
+
+    @Test
     fun yearlyLeapDayReturnsToFebruaryTwentyNinthInLeapYear() {
         val start = date(2024, Calendar.FEBRUARY, 29, 7, 15)
         assertEquals(
             date(2028, Calendar.FEBRUARY, 29, 7, 15),
             RecurrenceEngine.next(reminder(start, "Yearly", completedOccurrences = 3, recurrenceAnchorAt = start))
         )
+    }
+
+    @Test
+    fun yearlyCatchUpReturnsToLeapDayAfterNonLeapYears() {
+        val anchor = date(2024, Calendar.FEBRUARY, 29, 7, 15)
+        var cursor = reminder(anchor, "Yearly").copy(recurrenceAnchorAt = anchor)
+        val expected = listOf(
+            date(2025, Calendar.FEBRUARY, 28, 7, 15),
+            date(2026, Calendar.FEBRUARY, 28, 7, 15),
+            date(2027, Calendar.FEBRUARY, 28, 7, 15),
+            date(2028, Calendar.FEBRUARY, 29, 7, 15)
+        )
+        expected.forEach { next ->
+            assertEquals(next, RecurrenceEngine.next(cursor))
+            cursor = cursor.copy(scheduledAt = next, completedOccurrences = cursor.completedOccurrences + 1)
+        }
     }
 
     @Test
