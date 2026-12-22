@@ -192,7 +192,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("\${overdue} missed reminders", color = Color(0xFF9A5A13), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("${overdue} missed reminders", color = Color(0xFF9A5A13), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 Text("Review them and choose what to do next.", color = Color(0xFF9A6B37), fontSize = 11.sp)
                             }
                             TextButton(onClick = { page = "My Plans"; showPlanHistory = true; showPlanTrips = false }) {
