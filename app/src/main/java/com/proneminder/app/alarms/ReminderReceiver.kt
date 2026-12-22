@@ -31,14 +31,11 @@ class ReminderReceiver : BroadcastReceiver() {
                     if (expectedAt > 0L && reminder.scheduledAt != expectedAt) return@launch
                     when (action) {
                         ACTION_SNOOZE -> {
-                            // Accept only the first snooze action for this occurrence.
-                            if ((reminder.status == "Pending" || reminder.status == "Overdue") && reminder.snoozedUntil == null) {
-                                val snoozed = reminder.copy(
-                                    snoozedUntil = System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L + reminder.leadMinutes * 60_000L,
-                                    status = "Pending"
-                                )
-                                dao.update(snoozed)
-                                ReminderScheduler.schedule(context, snoozed)
+                            // Atomic compare-and-set prevents simultaneous taps from creating competing snooze times.
+                            val snoozedUntil = System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L
+                            val changed = dao.snoozeIfNotAlreadySnoozed(id, reminder.scheduledAt, snoozedUntil)
+                            if (changed == 1) {
+                                ReminderScheduler.schedule(context, reminder.copy(snoozedUntil = snoozedUntil, status = "Pending"))
                             }
                         }
                         ACTION_DISMISS, ACTION_COMPLETE -> {
