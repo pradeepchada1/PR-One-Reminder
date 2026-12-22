@@ -9,6 +9,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.pronereminder.app.MainActivity
 import com.pronereminder.app.R
 import com.pronereminder.app.data.ReminderDatabase
+import com.pronereminder.app.util.RecurrenceEngine
 import com.pronereminder.app.ui.RingingActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +39,22 @@ class ReminderReceiver : BroadcastReceiver() {
                         }
                         ACTION_DISMISS, ACTION_COMPLETE -> {
                             ReminderScheduler.cancel(context, id)
-                            dao.setStatus(id, "Completed")
+                            if (reminder.repeatRule != "Never") {
+                                val nextAt = RecurrenceEngine.next(reminder)
+                                if (nextAt != null) {
+                                    val nextReminder = reminder.copy(
+                                        scheduledAt = nextAt,
+                                        completedOccurrences = reminder.completedOccurrences + 1,
+                                        status = "Pending"
+                                    )
+                                    dao.update(nextReminder)
+                                    ReminderScheduler.schedule(context, nextReminder)
+                                } else {
+                                    dao.setStatus(id, "Completed")
+                                }
+                            } else {
+                                dao.setStatus(id, "Completed")
+                            }
                         }
                     }
                     NotificationManagerCompat.from(context).cancel(id.toInt())
