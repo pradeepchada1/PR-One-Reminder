@@ -32,6 +32,16 @@ interface ReminderDao {
     @Query("UPDATE reminders SET status = 'Completed', completedOccurrences = completedOccurrences + CASE WHEN repeatRule != 'Never' THEN 1 ELSE 0 END, snoozedUntil = NULL WHERE id = :id AND scheduledAt = :expectedAt AND status IN ('Pending', 'Overdue', 'Paused')")
     suspend fun completeOccurrenceIfCurrent(id: Long, expectedAt: Long): Int
 
+    // Recovery is a compare-and-set too: a concurrent user action must not be overwritten.
+    @Query("UPDATE reminders SET scheduledAt = :nextAt, completedOccurrences = completedOccurrences + :missedOccurrences, status = 'Pending', snoozedUntil = NULL WHERE id = :id AND scheduledAt = :expectedAt AND status = 'Pending'")
+    suspend fun recoverToNextOccurrenceIfCurrent(id: Long, expectedAt: Long, nextAt: Long, missedOccurrences: Int): Int
+
+    @Query("UPDATE reminders SET status = 'Completed', completedOccurrences = completedOccurrences + :missedOccurrences, snoozedUntil = NULL WHERE id = :id AND scheduledAt = :expectedAt AND status = 'Pending'")
+    suspend fun completeRecoveredOccurrencesIfCurrent(id: Long, expectedAt: Long, missedOccurrences: Int): Int
+
+    @Query("UPDATE reminders SET scheduledAt = :overdueAt, completedOccurrences = completedOccurrences + :missedOccurrences, status = 'Overdue', snoozedUntil = NULL WHERE id = :id AND scheduledAt = :expectedAt AND status = 'Pending'")
+    suspend fun keepRecoveryOverdueIfCurrent(id: Long, expectedAt: Long, overdueAt: Long, missedOccurrences: Int): Int
+
     @Query("UPDATE reminders SET status = :status, snoozedUntil = NULL WHERE id = :id")
     suspend fun setStatus(id: Long, status: String)
 
