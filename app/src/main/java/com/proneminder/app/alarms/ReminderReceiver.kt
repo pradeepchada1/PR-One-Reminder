@@ -55,12 +55,14 @@ class ReminderReceiver : BroadcastReceiver() {
                     // be allowed to act on whichever occurrence happens to be current.
                     val expectedAt = intent.getLongExtra("scheduledAt", -1L)
                     if (expectedAt <= 0L || reminder.scheduledAt != expectedAt) return@launch
+                    var actionApplied = false
                     when (action) {
                         ACTION_SNOOZE -> {
                             val now = System.currentTimeMillis()
                             val snoozedUntil = now + SNOOZE_MINUTES * 60_000L
                             val changed = dao.snoozeIfNotAlreadySnoozed(id, reminder.scheduledAt, now, snoozedUntil)
                             if (changed == 1) {
+                                actionApplied = true
                                 ReminderScheduler.schedule(context, reminder.copy(snoozedUntil = snoozedUntil, status = "Pending"))
                             }
                         }
@@ -72,6 +74,7 @@ class ReminderReceiver : BroadcastReceiver() {
                                 dao.completeOccurrenceIfCurrent(id, reminder.scheduledAt)
                             }
                             if (changed == 1) {
+                                actionApplied = true
                                 ReminderScheduler.cancel(context, id)
                                 if (nextAt != null) {
                                     val updated = dao.getById(id)
@@ -80,11 +83,14 @@ class ReminderReceiver : BroadcastReceiver() {
                             }
                         }
                     }
-                    NotificationManagerCompat.from(context).cancel(id.toInt())
-                    if (action == ACTION_SNOOZE || action == ACTION_DISMISS) {
+                    // A stale/duplicate action must not dismiss the notification or stop
+                    // the sound for a newer occurrence of this reminder.
+                    if (actionApplied) NotificationManagerCompat.from(context).cancel(id.toInt())
+                    if (actionApplied && (action == ACTION_SNOOZE || action == ACTION_DISMISS)) {
                         val stop = Intent(context, RingingActivity::class.java)
                             .setAction(RingingActivity.ACTION_STOP_RINGING)
                             .putExtra("id", id)
+                            .putExtra("scheduledAt", expectedAt)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                         try { context.startActivity(stop) } catch (_: Exception) { }
                     }
