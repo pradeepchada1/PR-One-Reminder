@@ -35,14 +35,27 @@ class RingingActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
+        if (intent.action == ACTION_STOP_RINGING) {
+            // Only a stop request for the currently ringing occurrence may stop
+            // this activity. A delayed action for an older occurrence is ignored.
+            val activeId = this.intent.getLongExtra("id", -1L)
+            val activeAt = this.intent.getLongExtra("scheduledAt", -1L)
+            val stopId = intent.getLongExtra("id", -1L)
+            val stopAt = intent.getLongExtra("scheduledAt", -1L)
+            if (activeId == stopId && activeAt > 0L && activeAt == stopAt) {
+                stopRinging()
+            }
+            return
+        }
         setIntent(intent)
-        if (intent.action == ACTION_STOP_RINGING) stopRinging(intent.getLongExtra("id", -1L))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (intent.action == ACTION_STOP_RINGING) {
-            stopRinging(intent.getLongExtra("id", -1L))
+            // This is a stop-only launch, not an active ringing screen. Do not
+            // cancel notifications or interfere with another occurrence.
+            finish()
             return
         }
         val title = intent.getStringExtra("title") ?: "One Reminder"
@@ -113,7 +126,7 @@ class RingingActivity : ComponentActivity() {
                     ReminderScheduler.schedule(this@RingingActivity, reminder.copy(snoozedUntil = snoozedUntil, status = "Pending"))
                 }
             }
-            runOnUiThread { finishRinging(id) }
+            runOnUiThread { finishRinging(id, expectedAt) }
         }
     }
 
@@ -122,7 +135,7 @@ class RingingActivity : ComponentActivity() {
             val dao = ReminderDatabase.get(this@RingingActivity).reminderDao()
             val reminder = dao.getById(id)
             if (reminder == null || expectedAt <= 0L || reminder.scheduledAt != expectedAt) {
-                runOnUiThread { finishRinging(id) }
+                runOnUiThread { finishRinging(id, expectedAt) }
                 return@launch
             }
             if (reminder != null) {
@@ -144,11 +157,16 @@ class RingingActivity : ComponentActivity() {
         }
     }
 
-    private fun finishRinging(id: Long) = stopRinging(id)
+    private fun finishRinging(id: Long, expectedAt: Long) {
+        val activeId = intent.getLongExtra("id", -1L)
+        val activeAt = intent.getLongExtra("scheduledAt", -1L)
+        if (id == activeId && expectedAt > 0L && expectedAt == activeAt) stopRinging()
+    }
 
-    private fun stopRinging(id: Long) {
+    private fun stopRinging() {
         ringtone?.stop()
-        (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).cancel()
+        (getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)?.cancel()
+        val id = intent.getLongExtra("id", -1L)
         if (id >= 0L) NotificationManagerCompat.from(this).cancel(id.toInt())
         finish()
     }
