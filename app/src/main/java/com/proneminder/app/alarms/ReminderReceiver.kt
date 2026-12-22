@@ -33,7 +33,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         ACTION_SNOOZE -> {
                             // Atomic compare-and-set prevents simultaneous taps from creating competing snooze times.
                             val snoozedUntil = System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L
-                            val changed = dao.snoozeIfNotAlreadySnoozed(id, reminder.scheduledAt, snoozedUntil)
+                            val changed = dao.snoozeIfNotAlreadySnoozed(id, reminder.scheduledAt, System.currentTimeMillis(), snoozedUntil)
                             if (changed == 1) {
                                 ReminderScheduler.schedule(context, reminder.copy(snoozedUntil = snoozedUntil, status = "Pending"))
                             }
