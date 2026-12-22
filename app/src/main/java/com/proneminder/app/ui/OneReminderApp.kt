@@ -874,6 +874,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                 onSave(reminder.copy(
                     title = title.trim(),
                     scheduledAt = scheduledAt,
+                    snoozedUntil = null,
                     notes = notes,
                     status = "Pending",
                     alarmSoundUri = if (reminder.isAlarm) alarmSoundUri else reminder.alarmSoundUri,
