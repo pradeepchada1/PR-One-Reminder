@@ -20,6 +20,10 @@ interface ReminderDao {
     @Update
     suspend fun update(reminder: Reminder)
 
+    // Atomic compare-and-set: notification and full-screen actions cannot snooze the same occurrence twice.
+    @Query("UPDATE reminders SET snoozedUntil = :snoozedUntil, status = 'Pending' WHERE id = :id AND scheduledAt = :expectedAt AND snoozedUntil IS NULL AND status IN ('Pending', 'Overdue')")
+    suspend fun snoozeIfNotAlreadySnoozed(id: Long, expectedAt: Long, snoozedUntil: Long): Int
+
     @Query("UPDATE reminders SET status = :status WHERE id = :id")
     suspend fun setStatus(id: Long, status: String)
 
