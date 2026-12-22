@@ -31,7 +31,8 @@ class ReminderReceiver : BroadcastReceiver() {
                     if (expectedAt > 0L && reminder.scheduledAt != expectedAt) return@launch
                     when (action) {
                         ACTION_SNOOZE -> {
-                            if (reminder.status == "Pending" || reminder.status == "Overdue") {
+                            // Accept only the first snooze action for this occurrence.
+                            if ((reminder.status == "Pending" || reminder.status == "Overdue") && reminder.snoozedUntil == null) {
                                 val snoozed = reminder.copy(
                                     snoozedUntil = System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L + reminder.leadMinutes * 60_000L,
                                     status = "Pending"
