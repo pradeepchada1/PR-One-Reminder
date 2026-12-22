@@ -153,7 +153,7 @@ class RingingActivity : ComponentActivity() {
                     }
                 }
             }
-            runOnUiThread { finishRinging(id) }
+            runOnUiThread { finishRinging(id, expectedAt) }
         }
     }
 
