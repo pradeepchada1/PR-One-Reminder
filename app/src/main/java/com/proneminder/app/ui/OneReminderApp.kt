@@ -611,7 +611,11 @@ fun OneReminderApp(database: ReminderDatabase) {
         onDismiss = { tripPlannerReminder = null },
         onSave = { updatedTrip, returnAt ->
             scope.launch {
+                ReminderScheduler.cancel(context, updatedTrip.id)
                 database.reminderDao().update(updatedTrip)
+                if (updatedTrip.status == "Pending") {
+                    ReminderScheduler.schedule(context, updatedTrip)
+                }
                 val returnMarker = "ONE_REMINDER_RETURN_FOR:" + updatedTrip.id
                 val existingReturn = reminders.firstOrNull { it.notes == returnMarker }
                 if (returnAt != null) {
