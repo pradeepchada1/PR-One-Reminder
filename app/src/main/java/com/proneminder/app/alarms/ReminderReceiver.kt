@@ -17,6 +17,29 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
+/**
+ * Process-wide duplicate-delivery gate. Android may instantiate multiple receiver
+ * instances for overlapping broadcasts; this prevents the same occurrence from
+ * opening multiple full-screen alarm activities. A later recurrence may claim
+ * the same reminder ID with its new scheduledAt value.
+ */
+private object AlarmDeliveryGuard {
+    private val delivered = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+
+    fun claim(reminderId: Long, scheduledAt: Long): Boolean {
+        var claimed = false
+        delivered.compute(reminderId) { _, previous ->
+            if (previous == scheduledAt) {
+                previous
+            } else {
+                claimed = true
+                scheduledAt
+            }
+        }
+        return claimed
+    }
+}
+
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
@@ -92,6 +115,9 @@ class ReminderReceiver : BroadcastReceiver() {
                 // Use the latest Room values rather than stale PendingIntent extras. This
                 // makes title, alarm mode, sound, vibration and volume edits take effect
                 // even if Android delivers an older queued alarm.
+                // Multiple broadcasts for one occurrence can race through the Room read.
+                // Claim immediately before presentation so only one launches its alert UI.
+                if (!AlarmDeliveryGuard.claim(id, expectedAt)) return@launch
                 showReminderAlert(context, reminder)
             } finally {
                 pending.finish()
