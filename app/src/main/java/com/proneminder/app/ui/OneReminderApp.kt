@@ -323,35 +323,18 @@ fun OneReminderApp(database: ReminderDatabase) {
                 }
                 if (today.isEmpty()) EmptyAgenda { showCreate = true }
                 else today.take(5).forEach { reminder ->
-                    ReminderRow(reminder, onComplete = { scope.launch {
-                        ReminderScheduler.cancel(context, reminder.id)
-                        if (reminder.repeatRule == "Never") database.reminderDao().setStatus(reminder.id, "Completed")
-                        else { val next = nextRepeatTime(reminder); if (next == null) database.reminderDao().setStatus(reminder.id, "Completed") else { val updated = reminder.copy(scheduledAt = next, snoozedUntil = null, status = "Pending", completedOccurrences = reminder.completedOccurrences + 1); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } }
-                    } }, onDelete = { scope.launch { ReminderScheduler.cancel(context, reminder.id); database.reminderDao().delete(reminder.id) } }, onEdit = { editingReminder = reminder })
+                    ReminderRow(reminder, onComplete = { scope.launch { completeReminderOccurrence(context, database, reminder) } }, onDelete = { scope.launch { ReminderScheduler.cancel(context, reminder.id); database.reminderDao().delete(reminder.id) } }, onEdit = { editingReminder = reminder })
                 }
                 if (upcoming.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
                     Text("Coming up", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     upcoming.forEach { item ->
-                        ReminderRow(item, onComplete = { scope.launch {
-                            ReminderScheduler.cancel(context, item.id)
-                            if (item.repeatRule == "Never") {
-                                database.reminderDao().setStatus(item.id, "Completed")
-                            } else {
-                                val next = nextRepeatTime(item)
-                                if (next == null) database.reminderDao().setStatus(item.id, "Completed")
-                                else {
-                                    val updated = item.copy(scheduledAt = next, snoozedUntil = null, status = "Pending", completedOccurrences = item.completedOccurrences + 1)
-                                    database.reminderDao().update(updated)
-                                    ReminderScheduler.schedule(context, updated)
-                                }
-                            }
-                        } }, onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }, onEdit = { editingReminder = item })
+                        ReminderRow(item, onComplete = { scope.launch { completeReminderOccurrence(context, database, item) } }, onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }, onEdit = { editingReminder = item })
                     }
                 }
             } else if (page == "Calendar") {
                 CalendarPage(reminders = reminders, onAdd = { showCreate = true },
-                    onComplete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); if (item.repeatRule == "Never") database.reminderDao().setStatus(item.id, "Completed") else { val next = nextRepeatTime(item); if (next == null) database.reminderDao().setStatus(item.id, "Completed") else { val updated = item.copy(scheduledAt = next, snoozedUntil = null, status = "Pending", completedOccurrences = item.completedOccurrences + 1); database.reminderDao().update(updated); ReminderScheduler.schedule(context, updated) } } } },
+                    onComplete = { item -> scope.launch { completeReminderOccurrence(context, database, item) } },
                     onDelete = { item -> scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }, onEdit = { reminder -> editingReminder = reminder })
             } else if (page == "My Plans") {
                 Text("Your plans", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
@@ -387,12 +370,12 @@ fun OneReminderApp(database: ReminderDatabase) {
                             TripPlanCard(
                                 reminder = item,
                                 onOpen = { tripPlannerReminder = item },
-                                onComplete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().setStatus(item.id, "Completed") } },
+                                onComplete = { scope.launch { completeReminderOccurrence(context, database, item) } },
                                 onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }
                             )
                         } else {
                             ReminderRow(item,
-                                onComplete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().setStatus(item.id, "Completed") } },
+                                onComplete = { scope.launch { completeReminderOccurrence(context, database, item) } },
                                 onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } },
                                 onEdit = { editingReminder = item })
                         }
@@ -421,7 +404,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                 else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(matches, key = { it.id }) { item ->
                         ReminderRow(item,
-                            onComplete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().setStatus(item.id, "Completed") } },
+                            onComplete = { scope.launch { completeReminderOccurrence(context, database, item) } },
                             onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } },
                             onEdit = { editingReminder = item },
                             onPauseToggle = {
@@ -579,7 +562,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                 } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(visibleAlarms, key = { it.id }) { item ->
                         ReminderRow(item,
-                            onComplete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().setStatus(item.id, "Completed") } },
+                            onComplete = { scope.launch { completeReminderOccurrence(context, database, item) } },
                             onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } },
                             onEdit = { editingReminder = item },
                             onPauseToggle = {
@@ -1225,6 +1208,23 @@ private fun sameDay(millis: Long): Boolean {
 private fun greeting() = when(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" }
 
 private fun nextRepeatTime(reminder: Reminder): Long? = RecurrenceEngine.next(reminder)
+private suspend fun completeReminderOccurrence(context: android.content.Context, database: ReminderDatabase, reminder: Reminder) {
+    val dao = database.reminderDao()
+    val nextAt = if (reminder.repeatRule != "Never") nextRepeatTime(reminder) else null
+    val changed = if (nextAt != null) {
+        dao.advanceOccurrenceIfCurrent(reminder.id, reminder.scheduledAt, nextAt)
+    } else {
+        dao.completeOccurrenceIfCurrent(reminder.id, reminder.scheduledAt)
+    }
+    if (changed == 1) {
+        ReminderScheduler.cancel(context, reminder.id)
+        if (nextAt != null) {
+            val updated = dao.getById(reminder.id)
+            if (updated != null) ReminderScheduler.schedule(context, updated)
+        }
+    }
+}
+
 
 /*
 private fun legacyNextRepeatTime(reminder: Reminder): Long {
