@@ -646,6 +646,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     })
 }
 
+
 @Composable private fun TripPlannerDialog(
     reminder: Reminder,
     onDismiss: () -> Unit,
@@ -653,23 +654,29 @@ fun OneReminderApp(database: ReminderDatabase) {
 ) {
     val context = LocalContext.current
     val stored = remember(reminder.id) {
-        try { JSONObject(reminder.notes).takeIf { it.optInt("tripPlanVersion") in 1..2 } } catch (_: Exception) { null }
+        try { JSONObject(reminder.notes).takeIf { it.optInt("tripPlanVersion") in 1..3 } } catch (_: Exception) { null }
     }
     var destination by remember(reminder.id) { mutableStateOf(stored?.optString("destination", "") ?: "") }
+    var origin by remember(reminder.id) { mutableStateOf(stored?.optString("origin", "") ?: "") }
     var companions by remember(reminder.id) { mutableStateOf(stored?.optString("companions", "") ?: "") }
+    var transport by remember(reminder.id) { mutableStateOf(stored?.optString("transport", "Train") ?: "Train") }
+    var carrier by remember(reminder.id) { mutableStateOf(stored?.optString("carrier", "") ?: "") }
+    var bookingReference by remember(reminder.id) { mutableStateOf(stored?.optString("bookingReference", "") ?: "") }
+    var ticketLink by remember(reminder.id) { mutableStateOf(stored?.optString("ticketLink", "") ?: "") }
+    var stayName by remember(reminder.id) { mutableStateOf(stored?.optString("stayName", "") ?: "") }
+    var stayAddress by remember(reminder.id) { mutableStateOf(stored?.optString("stayAddress", "") ?: "") }
+    var stayConfirmation by remember(reminder.id) { mutableStateOf(stored?.optString("stayConfirmation", "") ?: "") }
+    var budgetCurrency by remember(reminder.id) { mutableStateOf(stored?.optString("budgetCurrency", "INR") ?: "INR") }
+    var budgetText by remember(reminder.id) { mutableStateOf(stored?.optString("budget", "") ?: "") }
     var departureAt by remember(reminder.id) { mutableLongStateOf(reminder.scheduledAt) }
     val legacyItinerary = stored?.optString("itinerary", "").orEmpty()
     val days = remember(reminder.id) {
         mutableStateListOf<Pair<String, String>>().apply {
             val array = stored?.optJSONArray("days")
-            if (array != null) {
-                for (i in 0 until array.length()) {
-                    val day = array.optJSONObject(i) ?: continue
-                    add(day.optString("label", "Day " + (i + 1)) to day.optString("details", ""))
-                }
-            } else if (legacyItinerary.isNotBlank()) {
-                add("Day 1" to legacyItinerary)
-            }
+            if (array != null) for (i in 0 until array.length()) {
+                val day = array.optJSONObject(i) ?: continue
+                add(day.optString("label", "Day " + (i + 1)) to day.optString("details", ""))
+            } else if (legacyItinerary.isNotBlank()) add("Day 1" to legacyItinerary)
         }
     }
     val checklist = remember(reminder.id) {
@@ -681,96 +688,101 @@ fun OneReminderApp(database: ReminderDatabase) {
             }
         }
     }
+    val expenses = remember(reminder.id) {
+        mutableStateListOf<Pair<String, String>>().apply {
+            val array = stored?.optJSONArray("expenses")
+            if (array != null) for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                add(item.optString("label") to item.optString("amount"))
+            }
+        }
+    }
     var newItem by remember(reminder.id) { mutableStateOf("") }
+    var newExpenseName by remember(reminder.id) { mutableStateOf("") }
+    var newExpenseAmount by remember(reminder.id) { mutableStateOf("") }
     var returnEnabled by remember(reminder.id) { mutableStateOf(stored?.optLong("returnAt", 0L)?.let { it > 0 } ?: false) }
     var returnAt by remember(reminder.id) { mutableLongStateOf(stored?.optLong("returnAt", 0L)?.takeIf { it > 0 } ?: (reminder.scheduledAt + 24L * 60 * 60 * 1000)) }
+    val spent = expenses.sumOf { it.second.replace(",", "").toDoubleOrNull() ?: 0.0 }
+    val budget = budgetText.replace(",", "").toDoubleOrNull() ?: 0.0
+    fun openExternal(raw: String) {
+        try {
+            val value = if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) raw else "https://" + raw
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(value)))
+        } catch (_: Exception) { }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Plan your trip", color = Ink, fontWeight = FontWeight.Bold) },
         text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
-            ) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = Blue.copy(alpha = .08f)),
-                    shape = RoundedCornerShape(18.dp)
-                ) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Card(colors = CardDefaults.cardColors(containerColor = Blue.copy(alpha = .08f)), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("YOUR JOURNEY", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(reminder.title, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (destination.isBlank()) "Add a destination to get your trip organised."
-                            else "Your trip to $destination",
-                            color = Muted,
-                            fontSize = 12.sp
-                        )
+                        Text(if (destination.isBlank()) "Add a destination to get your trip organised." else "Your trip to " + destination, color = Muted, fontSize = 12.sp)
                     }
                 }
                 Text("1  ·  Destination & travellers", color = Ink, fontWeight = FontWeight.Bold)
-                OutlinedTextField(destination, { destination = it }, label = { Text("Where are you going?") }, placeholder = { Text("City, place or destination") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(origin, { origin = it }, label = { Text("Starting from") }, placeholder = { Text("City, station or airport") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(destination, { destination = it }, label = { Text("Going to") }, placeholder = { Text("City, place or destination") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(companions, { companions = it }, label = { Text("Who is travelling? (optional)") }, placeholder = { Text("Names separated by commas") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (origin.isNotBlank() && destination.isNotBlank()) {
+                    OutlinedButton(onClick = { openExternal("https://www.google.com/maps/dir/?api=1&origin=" + Uri.encode(origin) + "&destination=" + Uri.encode(destination)) }, modifier = Modifier.fillMaxWidth()) { Text("Open route in Maps") }
+                }
                 Text("2  ·  Travel dates", color = Ink, fontWeight = FontWeight.Bold)
                 OutlinedButton(onClick = {
                     val cal = Calendar.getInstance().apply { timeInMillis = departureAt }
-                    DatePickerDialog(context, { _, y, m, d ->
-                        cal.set(y, m, d); departureAt = cal.timeInMillis
-                        if (returnAt < departureAt) returnAt = departureAt + 24L * 60 * 60 * 1000
-                    }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
-                }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Departure: " + SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(departureAt)))
-                }
+                    DatePickerDialog(context, { _, y, m, d -> cal.set(y, m, d); departureAt = cal.timeInMillis }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
+                }, modifier = Modifier.fillMaxWidth()) { Text("Departure: " + SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(departureAt))) }
+                OutlinedButton(onClick = {
+                    val cal = Calendar.getInstance().apply { timeInMillis = departureAt }
+                    TimePickerDialog(context, { _, h, min -> cal.set(Calendar.HOUR_OF_DAY, h); cal.set(Calendar.MINUTE, min); departureAt = cal.timeInMillis }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), false).show()
+                }, modifier = Modifier.fillMaxWidth()) { Text("Departure time: " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(departureAt))) }
                 Divider()
-                Text("3  ·  Day-by-day itinerary", color = Ink, fontWeight = FontWeight.Bold)
+                Text("3  ·  Transport & tickets", color = Ink, fontWeight = FontWeight.Bold)
+                var transportExpanded by remember { mutableStateOf(false) }
+                Box {
+                    OutlinedButton(onClick = { transportExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Transport: " + transport, modifier = Modifier.fillMaxWidth()) }
+                    DropdownMenu(expanded = transportExpanded, onDismissRequest = { transportExpanded = false }) {
+                        listOf("Train", "Flight", "Bus", "Car", "Ferry", "Other").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { transport = option; transportExpanded = false }) }
+                    }
+                }
+                OutlinedTextField(carrier, { carrier = it }, label = { Text("Operator / train / flight / vehicle") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(bookingReference, { bookingReference = it }, label = { Text("PNR / booking reference") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(ticketLink, { ticketLink = it }, label = { Text("Ticket or booking URL (optional)") }, placeholder = { Text("https://…") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                if (ticketLink.isNotBlank()) OutlinedButton(onClick = { openExternal(ticketLink) }, modifier = Modifier.fillMaxWidth()) { Text("Open ticket / booking") }
+                Divider()
+                Text("4  ·  Stay details", color = Ink, fontWeight = FontWeight.Bold)
+                OutlinedTextField(stayName, { stayName = it }, label = { Text("Hotel / accommodation") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(stayAddress, { stayAddress = it }, label = { Text("Address / check-in notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                OutlinedTextField(stayConfirmation, { stayConfirmation = it }, label = { Text("Stay confirmation reference") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                if (stayAddress.isNotBlank()) OutlinedButton(onClick = { openExternal("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(stayAddress)) }, modifier = Modifier.fillMaxWidth()) { Text("Find accommodation in Maps") }
+                Divider()
+                Text("5  ·  Day-by-day itinerary", color = Ink, fontWeight = FontWeight.Bold)
                 if (days.isEmpty()) Text("Add your first day and list the places or activities.", color = Muted, fontSize = 12.sp)
                 days.forEachIndexed { index, day ->
                     Card(colors = CardDefaults.cardColors(containerColor = Canvas), shape = RoundedCornerShape(14.dp)) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(
-                                    value = day.first,
-                                    onValueChange = { days[index] = it to day.second },
-                                    label = { Text("Day label") },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                OutlinedTextField(value = day.first, onValueChange = { days[index] = it to day.second }, label = { Text("Day label") }, singleLine = true, modifier = Modifier.weight(1f))
                                 TextButton(onClick = { days.removeAt(index) }) { Text("Remove") }
                             }
-                            OutlinedTextField(
-                                value = day.second,
-                                onValueChange = { days[index] = day.first to it },
-                                label = { Text("Places & activities") },
-                                placeholder = { Text("Morning, afternoon, evening plans…") },
-                                minLines = 2,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            OutlinedTextField(value = day.second, onValueChange = { days[index] = day.first to it }, label = { Text("Places & activities") }, placeholder = { Text("Morning, afternoon, evening plans…") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                         }
                     }
                 }
-                OutlinedButton(onClick = { days.add("Day " + (days.size + 1) to "") }, modifier = Modifier.fillMaxWidth()) {
-                    Text("+ Add itinerary day")
-                }
+                OutlinedButton(onClick = { days.add("Day " + (days.size + 1) to "") }, modifier = Modifier.fillMaxWidth()) { Text("+ Add itinerary day") }
                 Divider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("4  ·  Packing checklist", color = Ink, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text("${checklist.count { it.second }}/${checklist.size} packed", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("6  ·  Packing checklist", color = Ink, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(checklist.count { it.second }.toString() + "/" + checklist.size + " packed", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
-                if (checklist.isNotEmpty()) {
-                    LinearProgressIndicator(
-                        progress = { checklist.count { it.second }.toFloat() / checklist.size.toFloat() },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Blue,
-                        trackColor = Canvas
-                    )
-                }
-                OutlinedButton(
-                    onClick = {
-                        listOf("ID / documents", "Tickets / bookings", "Wallet", "Phone charger", "Clothes", "Personal essentials").forEach { item ->
-                            if (checklist.none { it.first.equals(item, ignoreCase = true) }) checklist.add(item to false)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("＋ Add essential packing items") }
+                if (checklist.isNotEmpty()) LinearProgressIndicator(progress = { checklist.count { it.second }.toFloat() / checklist.size.toFloat() }, modifier = Modifier.fillMaxWidth(), color = Blue, trackColor = Canvas)
+                OutlinedButton(onClick = {
+                    listOf("ID / documents", "Tickets / bookings", "Wallet", "Phone charger", "Clothes", "Personal essentials").forEach { item ->
+                        if (checklist.none { it.first.equals(item, ignoreCase = true) }) checklist.add(item to false)
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("＋ Add essential packing items") }
                 checklist.forEachIndexed { index, entry ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = entry.second, onCheckedChange = { checked -> checklist[index] = entry.first to checked })
@@ -783,7 +795,36 @@ fun OneReminderApp(database: ReminderDatabase) {
                     TextButton(onClick = { if (newItem.isNotBlank()) { checklist.add(newItem.trim() to false); newItem = "" } }) { Text("Add") }
                 }
                 Divider()
-                Text("5  ·  Return reminder", color = Ink, fontWeight = FontWeight.Bold)
+                Text("7  ·  Trip budget & expenses", color = Ink, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(budgetCurrency, { budgetCurrency = it.take(5).uppercase(Locale.ROOT) }, modifier = Modifier.width(92.dp), label = { Text("Currency") }, singleLine = true)
+                    OutlinedTextField(budgetText, { budgetText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(14) }, modifier = Modifier.weight(1f), label = { Text("Total budget") }, singleLine = true)
+                }
+                Text("Recorded expenses: " + budgetCurrency + " " + String.format(Locale.getDefault(), "%.2f", spent) +
+                    if (budget > 0) "  ·  Remaining: " + budgetCurrency + " " + String.format(Locale.getDefault(), "%.2f", budget - spent) else "",
+                    color = if (budget > 0 && spent > budget) Color(0xFFB4533C) else Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                expenses.forEachIndexed { index, expense ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(expense.first, color = Ink, fontSize = 13.sp)
+                            Text(budgetCurrency + " " + expense.second, color = Muted, fontSize = 11.sp)
+                        }
+                        TextButton(onClick = { expenses.removeAt(index) }) { Text("Remove") }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(newExpenseName, { newExpenseName = it }, modifier = Modifier.weight(1f), label = { Text("Expense") }, singleLine = true)
+                    OutlinedTextField(newExpenseAmount, { newExpenseAmount = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(12) }, modifier = Modifier.width(105.dp), label = { Text("Amount") }, singleLine = true)
+                }
+                OutlinedButton(onClick = {
+                    val amount = newExpenseAmount.replace(",", "").toDoubleOrNull()
+                    if (newExpenseName.isNotBlank() && amount != null && amount >= 0) {
+                        expenses.add(newExpenseName.trim() to String.format(Locale.US, "%.2f", amount))
+                        newExpenseName = ""; newExpenseAmount = ""
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("+ Add expense") }
+                Divider()
+                Text("8  ·  Return reminder", color = Ink, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(returnEnabled, { returnEnabled = it })
                     Text("Remind me when it's time to return")
@@ -792,15 +833,11 @@ fun OneReminderApp(database: ReminderDatabase) {
                     OutlinedButton(onClick = {
                         val cal = Calendar.getInstance().apply { timeInMillis = returnAt }
                         DatePickerDialog(context, { _, y, m, d -> cal.set(y, m, d); returnAt = cal.timeInMillis }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
-                    }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Return: " + SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(returnAt)))
-                    }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Return: " + SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(returnAt))) }
                     OutlinedButton(onClick = {
                         val cal = Calendar.getInstance().apply { timeInMillis = returnAt }
                         TimePickerDialog(context, { _, h, min -> cal.set(Calendar.HOUR_OF_DAY, h); cal.set(Calendar.MINUTE, min); returnAt = cal.timeInMillis }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), false).show()
-                    }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Return reminder time: " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(returnAt)))
-                    }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Return reminder time: " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(returnAt))) }
                 }
             }
         },
@@ -810,10 +847,23 @@ fun OneReminderApp(database: ReminderDatabase) {
                 checklist.forEach { (label, done) -> checklistArray.put(JSONObject().put("label", label).put("done", done)) }
                 val daysArray = JSONArray()
                 days.forEach { (label, details) -> daysArray.put(JSONObject().put("label", label).put("details", details)) }
+                val expensesArray = JSONArray()
+                expenses.forEach { (label, amount) -> expensesArray.put(JSONObject().put("label", label).put("amount", amount)) }
                 val notes = JSONObject()
-                    .put("tripPlanVersion", 2)
+                    .put("tripPlanVersion", 3)
                     .put("destination", destination)
+                    .put("origin", origin)
                     .put("companions", companions)
+                    .put("transport", transport)
+                    .put("carrier", carrier)
+                    .put("bookingReference", bookingReference)
+                    .put("ticketLink", ticketLink)
+                    .put("stayName", stayName)
+                    .put("stayAddress", stayAddress)
+                    .put("stayConfirmation", stayConfirmation)
+                    .put("budgetCurrency", budgetCurrency)
+                    .put("budget", budgetText)
+                    .put("expenses", expensesArray)
                     .put("days", daysArray)
                     .put("checklist", checklistArray)
                     .put("returnAt", if (returnEnabled) returnAt else 0L)
@@ -942,7 +992,7 @@ fun OneReminderApp(database: ReminderDatabase) {
 }
 @Composable private fun TripPlanCard(reminder: Reminder, onOpen: () -> Unit, onComplete: () -> Unit, onDelete: () -> Unit) {
     val plan = remember(reminder.id, reminder.notes) {
-        try { JSONObject(reminder.notes).takeIf { it.optInt("tripPlanVersion") in 1..2 } } catch (_: Exception) { null }
+        try { JSONObject(reminder.notes).takeIf { it.optInt("tripPlanVersion") in 1..3 } } catch (_: Exception) { null }
     }
     val destination = plan?.optString("destination", "").orEmpty().ifBlank { "Destination not added" }
     val checklist = plan?.optJSONArray("checklist")
