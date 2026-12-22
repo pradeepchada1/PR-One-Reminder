@@ -32,6 +32,9 @@ interface ReminderDao {
     @Query("DELETE FROM reminders WHERE id = :id")
     suspend fun delete(id: Long)
 
+    @Query("SELECT * FROM reminders WHERE status = 'Pending' ORDER BY scheduledAt ASC")
+    suspend fun pendingAll(): List<Reminder>
+
     @Query("SELECT * FROM reminders WHERE status = 'Pending' AND scheduledAt > :now")
     suspend fun pendingAfter(now: Long): List<Reminder>
 }
