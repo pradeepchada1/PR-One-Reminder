@@ -106,7 +106,7 @@ class RingingActivity : ComponentActivity() {
             val reminder = dao.getById(id)
             if (reminder != null && (expectedAt <= 0L || reminder.scheduledAt == expectedAt)) {
                 val snoozed = reminder.copy(
-                    scheduledAt = System.currentTimeMillis() + minutes * 60_000L + reminder.leadMinutes * 60_000L,
+                    snoozedUntil = System.currentTimeMillis() + minutes * 60_000L + reminder.leadMinutes * 60_000L,
                     status = "Pending"
                 )
                 dao.update(snoozed)
@@ -130,6 +130,7 @@ class RingingActivity : ComponentActivity() {
                 if (nextAt != null) {
                     val nextReminder = reminder.copy(
                         scheduledAt = nextAt,
+                        snoozedUntil = null,
                         completedOccurrences = reminder.completedOccurrences + 1,
                         status = "Pending"
                     )
