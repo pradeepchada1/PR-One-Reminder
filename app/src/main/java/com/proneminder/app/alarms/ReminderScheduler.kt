@@ -10,8 +10,9 @@ import com.pronereminder.app.data.Reminder
 object ReminderScheduler {
     fun schedule(context: Context, reminder: Reminder) {
         val now = System.currentTimeMillis()
-        if (reminder.scheduledAt <= now) return
-        val requestedTrigger = reminder.scheduledAt - reminder.leadMinutes * 60_000L
+        val effectiveAt = reminder.snoozedUntil ?: reminder.scheduledAt
+        if (effectiveAt <= now && reminder.snoozedUntil == null) return
+        val requestedTrigger = effectiveAt - reminder.leadMinutes * 60_000L
         // If the lead-time window elapsed while the device was off, alert as soon as possible.
         val triggerAt = maxOf(requestedTrigger, now + 1_000L)
 
