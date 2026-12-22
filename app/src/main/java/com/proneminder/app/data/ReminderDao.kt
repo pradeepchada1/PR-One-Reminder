@@ -45,6 +45,10 @@ interface ReminderDao {
     @Query("UPDATE reminders SET status = :status, snoozedUntil = NULL WHERE id = :id")
     suspend fun setStatus(id: Long, status: String)
 
+    // Recovery must not overwrite a completion or snooze made after its initial read.
+    @Query("UPDATE reminders SET status = 'Overdue', snoozedUntil = NULL WHERE id = :id AND scheduledAt = :expectedAt AND status = 'Pending' AND repeatRule = 'Never'")
+    suspend fun markOneTimeOverdueIfCurrent(id: Long, expectedAt: Long): Int
+
     @Query("UPDATE reminders SET status = 'Overdue' WHERE status = 'Pending' AND scheduledAt < :now AND repeatRule = 'Never'")
     suspend fun markOneTimeOverdue(now: Long)
 
