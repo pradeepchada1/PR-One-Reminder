@@ -1004,8 +1004,10 @@ fun OneReminderApp(database: ReminderDatabase) {
 }
 
 @Composable private fun ReminderRow(reminder: Reminder, onComplete: () -> Unit, onDelete: () -> Unit, onEdit: () -> Unit, onPauseToggle: (() -> Unit)? = null) {
-    val time = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(reminder.scheduledAt))
-    val date = SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(reminder.scheduledAt))
+    // Show the temporary snooze time to the user while retaining scheduledAt as the recurrence anchor.
+    val displayAt = reminder.snoozedUntil ?: reminder.scheduledAt
+    val time = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(displayAt))
+    val date = SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(displayAt))
     val isDone = reminder.status == "Completed"
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1027,7 +1029,12 @@ fun OneReminderApp(database: ReminderDatabase) {
                     Surface(color = Canvas, shape = RoundedCornerShape(7.dp)) {
                         Text(if (reminder.isAlarm) "ALARM" else reminder.entryType.uppercase(), Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
-                    Text(reminder.category + " • " + reminder.status, color = Muted, fontSize = 10.sp, maxLines = 1)
+                    Text(
+                        reminder.category + " • " + if (reminder.snoozedUntil != null) "Snoozed" else reminder.status,
+                        color = if (reminder.snoozedUntil != null) Blue else Muted,
+                        fontSize = 10.sp,
+                        maxLines = 1
+                    )
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(end = 8.dp)) {
