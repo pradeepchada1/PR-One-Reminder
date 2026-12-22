@@ -18,6 +18,7 @@ object ReminderScheduler {
         val alarmManager = context.getSystemService(AlarmManager::class.java)
         val intent = Intent(context, ReminderReceiver::class.java)
             .putExtra("id", reminder.id)
+            .putExtra("scheduledAt", reminder.scheduledAt)
             .putExtra("title", reminder.title)
             .putExtra("alarm", reminder.isAlarm)
             .putExtra("soundUri", reminder.alarmSoundUri)
