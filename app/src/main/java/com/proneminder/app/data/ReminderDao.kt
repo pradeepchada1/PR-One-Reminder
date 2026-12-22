@@ -29,7 +29,7 @@ interface ReminderDao {
     @Query("UPDATE reminders SET scheduledAt = :nextAt, completedOccurrences = completedOccurrences + 1, snoozedUntil = NULL, status = 'Pending' WHERE id = :id AND scheduledAt = :expectedAt AND status IN ('Pending', 'Overdue', 'Paused')")
     suspend fun advanceOccurrenceIfCurrent(id: Long, expectedAt: Long, nextAt: Long): Int
 
-    @Query("UPDATE reminders SET status = 'Completed', snoozedUntil = NULL WHERE id = :id AND scheduledAt = :expectedAt AND status IN ('Pending', 'Overdue', 'Paused')")
+    @Query("UPDATE reminders SET status = 'Completed', completedOccurrences = completedOccurrences + CASE WHEN repeatRule != 'Never' THEN 1 ELSE 0 END, snoozedUntil = NULL WHERE id = :id AND scheduledAt = :expectedAt AND status IN ('Pending', 'Overdue', 'Paused')")
     suspend fun completeOccurrenceIfCurrent(id: Long, expectedAt: Long): Int
 
     @Query("UPDATE reminders SET status = :status, snoozedUntil = NULL WHERE id = :id")
