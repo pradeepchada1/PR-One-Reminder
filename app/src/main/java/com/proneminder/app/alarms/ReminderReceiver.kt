@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.pronereminder.app.MainActivity
@@ -139,6 +140,9 @@ class ReminderReceiver : BroadcastReceiver() {
     private fun actionPendingIntent(context: Context, id: Long, scheduledAt: Long, action: String, offset: Int): PendingIntent {
         val actionIntent = Intent(context, ReminderReceiver::class.java)
             .setAction(action)
+            // PendingIntent identity ignores extras. Include the occurrence in its data URI
+            // so an old notification action can never be retargeted to a newer occurrence.
+            .setData(Uri.parse("onereminder://reminder/" + id + "/" + scheduledAt + "/" + action))
             .putExtra("id", id)
             .putExtra("scheduledAt", scheduledAt)
         return PendingIntent.getBroadcast(
