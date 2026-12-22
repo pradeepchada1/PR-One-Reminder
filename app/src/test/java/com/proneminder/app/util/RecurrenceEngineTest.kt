@@ -30,6 +30,26 @@ class RecurrenceEngineTest {
     }
 
     @Test
+    fun dailyRecurrencePreservesLocalTimeAcrossSpringDstChange() {
+        TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
+        val start = localDate(2027, Calendar.MARCH, 13, 9, 0)
+        val expected = localDate(2027, Calendar.MARCH, 14, 9, 0)
+
+        assertEquals(expected, RecurrenceEngine.next(reminder(start, "Daily")))
+        assertEquals(23L * 60L * 60L * 1000L, expected - start)
+    }
+
+    @Test
+    fun dailyRecurrencePreservesLocalTimeAcrossAutumnDstChange() {
+        TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
+        val start = localDate(2027, Calendar.NOVEMBER, 6, 9, 0)
+        val expected = localDate(2027, Calendar.NOVEMBER, 7, 9, 0)
+
+        assertEquals(expected, RecurrenceEngine.next(reminder(start, "Daily")))
+        assertEquals(25L * 60L * 60L * 1000L, expected - start)
+    }
+
+    @Test
     fun monthlyOccurrenceClampsAtEndOfShortMonth() {
         val start = date(2027, Calendar.JANUARY, 31, 8, 0)
         assertEquals(date(2027, Calendar.FEBRUARY, 28, 8, 0), RecurrenceEngine.next(reminder(start, "Monthly")))
@@ -128,6 +148,12 @@ class RecurrenceEngineTest {
         completedOccurrences = completedOccurrences,
         recurrenceAnchorAt = recurrenceAnchorAt
     )
+
+    private fun localDate(year: Int, month: Int, day: Int, hour: Int, minute: Int): Long =
+        Calendar.getInstance().apply {
+            clear()
+            set(year, month, day, hour, minute, 0)
+        }.timeInMillis
 
     private fun date(year: Int, month: Int, day: Int, hour: Int, minute: Int): Long =
         Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
