@@ -104,7 +104,7 @@ class RingingActivity : ComponentActivity() {
         ioScope.launch {
             val dao = ReminderDatabase.get(this@RingingActivity).reminderDao()
             val reminder = dao.getById(id)
-            if (reminder != null && (expectedAt <= 0L || reminder.scheduledAt == expectedAt)) {
+            if (reminder != null && (expectedAt <= 0L || reminder.scheduledAt == expectedAt) && reminder.snoozedUntil == null) {
                 val snoozed = reminder.copy(
                     snoozedUntil = System.currentTimeMillis() + minutes * 60_000L + reminder.leadMinutes * 60_000L,
                     status = "Pending"
