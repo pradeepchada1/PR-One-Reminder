@@ -30,35 +30,45 @@ object ReminderRecovery {
                 return@forEach
             }
 
+            // The original due occurrence is missed too. Count it once, then count
+            // each additional past occurrence while searching for the next future one.
             var cursor = original
+            var missedOccurrences = 1
             var candidate = RecurrenceEngine.next(cursor)
-            var skipped = 0
 
-            while (candidate != null && candidate <= now && skipped < MAX_CATCH_UP_OCCURRENCES) {
+            while (candidate != null && candidate <= now && missedOccurrences < MAX_CATCH_UP_OCCURRENCES) {
                 cursor = cursor.copy(
                     scheduledAt = candidate,
                     completedOccurrences = cursor.completedOccurrences + 1
                 )
-                skipped++
+                missedOccurrences++
                 candidate = RecurrenceEngine.next(cursor)
             }
 
-            if (candidate != null && candidate > now) {
-                val recovered = cursor.copy(
-                    scheduledAt = candidate,
-                    completedOccurrences = cursor.completedOccurrences + 1,
-                    status = "Pending"
-                )
-                dao.update(recovered)
-                ReminderScheduler.schedule(context, recovered)
-            } else if (candidate != null) {
-                // The catch-up safety cap was reached while occurrences were still past.
-                // Keep the reminder visible for review instead of leaving it unschedulable.
-                dao.update(cursor.copy(status = "Overdue"))
-                ReminderScheduler.cancel(context, original.id)
-            } else {
-                dao.setStatus(original.id, "Completed")
-                ReminderScheduler.cancel(context, original.id)
+            when {
+                candidate != null && candidate > now -> {
+                    val changed = dao.recoverToNextOccurrenceIfCurrent(
+                        original.id, original.scheduledAt, candidate, missedOccurrences
+                    )
+                    if (changed == 1) {
+                        val recovered = dao.getById(original.id)
+                        if (recovered != null) ReminderScheduler.schedule(context, recovered)
+                    }
+                }
+                candidate == null -> {
+                    dao.completeRecoveredOccurrencesIfCurrent(
+                        original.id, original.scheduledAt, missedOccurrences
+                    )
+                    ReminderScheduler.cancel(context, original.id)
+                }
+                else -> {
+                    // The catch-up safety cap was reached while occurrences were still past.
+                    // Keep the last missed occurrence visible for review, without racing user actions.
+                    dao.keepRecoveryOverdueIfCurrent(
+                        original.id, original.scheduledAt, cursor.scheduledAt, missedOccurrences
+                    )
+                    ReminderScheduler.cancel(context, original.id)
+                }
             }
         }
     }
