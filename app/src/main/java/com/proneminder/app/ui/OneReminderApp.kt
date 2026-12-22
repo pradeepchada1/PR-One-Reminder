@@ -78,6 +78,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     }
     val exactAlarmSettingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         exactAlarmsAllowed = Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+        notificationsAllowed = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     }
     val reminders by database.reminderDao().observeAll().collectAsState(initial = emptyList())
     LaunchedEffect(Unit) { val now = System.currentTimeMillis(); database.reminderDao().markOneTimeOverdue(now); database.reminderDao().pendingAfter(now).forEach { ReminderScheduler.schedule(context, it) } }
