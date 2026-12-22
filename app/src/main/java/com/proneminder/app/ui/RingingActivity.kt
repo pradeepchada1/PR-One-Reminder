@@ -107,7 +107,7 @@ class RingingActivity : ComponentActivity() {
             if (reminder != null && (expectedAt <= 0L || reminder.scheduledAt == expectedAt)) {
                 // Atomic update also protects against a notification action arriving at the same time.
                 val snoozedUntil = System.currentTimeMillis() + minutes * 60_000L
-                val changed = dao.snoozeIfNotAlreadySnoozed(id, reminder.scheduledAt, snoozedUntil)
+                val changed = dao.snoozeIfNotAlreadySnoozed(id, reminder.scheduledAt, System.currentTimeMillis(), snoozedUntil)
                 if (changed == 1) {
                     ReminderScheduler.schedule(this@RingingActivity, reminder.copy(snoozedUntil = snoozedUntil, status = "Pending"))
                 }
