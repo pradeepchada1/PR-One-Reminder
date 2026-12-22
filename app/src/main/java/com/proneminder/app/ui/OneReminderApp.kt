@@ -108,7 +108,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                          .put("alarmVibration", item.alarmVibration).put("alarmVolume", item.alarmVolume)
                         .put("snoozedUntil", item.snoozedUntil ?: JSONObject.NULL))
                 }
-                val backup = JSONObject().put("app", "One Reminder").put("schemaVersion", 3)
+                val backup = JSONObject().put("app", "One Reminder").put("schemaVersion", 4)
                     .put("exportedAt", System.currentTimeMillis()).put("reminders", array)
                 val output = context.contentResolver.openOutputStream(uri)
                     ?: throw IllegalStateException("The selected file could not be opened.")
