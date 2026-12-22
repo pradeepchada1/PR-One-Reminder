@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pronereminder.app.alarms.ReminderScheduler
+import com.pronereminder.app.alarms.ReminderRecovery
 import com.pronereminder.app.data.Reminder
 import com.pronereminder.app.data.ReminderDatabase
 import com.pronereminder.app.util.QuickAddParser
@@ -81,7 +82,7 @@ fun OneReminderApp(database: ReminderDatabase) {
         notificationsAllowed = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     }
     val reminders by database.reminderDao().observeAll().collectAsState(initial = emptyList())
-    LaunchedEffect(Unit) { val now = System.currentTimeMillis(); database.reminderDao().markOneTimeOverdue(now); database.reminderDao().pendingAfter(now).forEach { ReminderScheduler.schedule(context, it) } }
+    LaunchedEffect(Unit) { ReminderRecovery.restore(context) }
     var page by remember { mutableStateOf("Home") }
     var showCreate by remember { mutableStateOf(false) }
     var quickText by remember { mutableStateOf("") }
@@ -177,6 +178,26 @@ fun OneReminderApp(database: ReminderDatabase) {
                             DashboardMetric("TODAY", today.size.toString(), Modifier.weight(1f))
                             DashboardMetric("UPCOMING", upcoming.size.toString(), Modifier.weight(1f))
                             DashboardMetric("OVERDUE", overdue.toString(), Modifier.weight(1f))
+                        }
+                    }
+                }
+                if (overdue > 0) {
+                    Spacer(Modifier.height(12.dp))
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF5E9)),
+                        shape = RoundedCornerShape(18.dp)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("\${overdue} missed reminders", color = Color(0xFF9A5A13), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("Review them and choose what to do next.", color = Color(0xFF9A6B37), fontSize = 11.sp)
+                            }
+                            TextButton(onClick = { page = "My Plans"; showPlanHistory = true; showPlanTrips = false }) {
+                                Text("Review", color = Color(0xFF9A5A13), fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
