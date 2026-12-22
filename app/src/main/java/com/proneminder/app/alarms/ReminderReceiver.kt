@@ -33,7 +33,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         ACTION_SNOOZE -> {
                             if (reminder.status == "Pending" || reminder.status == "Overdue") {
                                 val snoozed = reminder.copy(
-                                    scheduledAt = System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L + reminder.leadMinutes * 60_000L,
+                                    snoozedUntil = System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L + reminder.leadMinutes * 60_000L,
                                     status = "Pending"
                                 )
                                 dao.update(snoozed)
@@ -47,6 +47,7 @@ class ReminderReceiver : BroadcastReceiver() {
                                 if (nextAt != null) {
                                     val nextReminder = reminder.copy(
                                         scheduledAt = nextAt,
+                                        snoozedUntil = null,
                                         completedOccurrences = reminder.completedOccurrences + 1,
                                         status = "Pending"
                                     )
