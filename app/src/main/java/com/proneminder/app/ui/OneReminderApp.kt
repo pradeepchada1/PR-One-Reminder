@@ -92,24 +92,78 @@ fun OneReminderApp(database: ReminderDatabase) {
     var showPlanHistory by remember { mutableStateOf(false) }
     var showPlanTrips by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
+    var backupFeedback by remember { mutableStateOf("") }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
-            val array = JSONArray()
-            reminders.forEach { item -> array.put(JSONObject().put("title", item.title).put("scheduledAt", item.scheduledAt).put("category", item.category).put("repeatRule", item.repeatRule).put("leadMinutes", item.leadMinutes).put("isAlarm", item.isAlarm).put("notes", item.notes).put("status", item.status).put("createdAt", item.createdAt).put("entryType", item.entryType).put("repeatInterval", item.repeatInterval).put("repeatWeekdays", item.repeatWeekdays).put("repeatUntil", item.repeatUntil ?: JSONObject.NULL).put("repeatCount", item.repeatCount ?: JSONObject.NULL) .put("completedOccurrences", item.completedOccurrences).put("alarmSoundUri", item.alarmSoundUri).put("alarmVibration", item.alarmVibration).put("alarmVolume", item.alarmVolume)) }
-            val backup = JSONObject().put("app", "One Reminder").put("schemaVersion", 2).put("reminders", array)
-            try { context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(backup.toString(2)) } } catch (_: Exception) { }
+            try {
+                val array = JSONArray()
+                reminders.forEach { item ->
+                    array.put(JSONObject()
+                        .put("id", item.id).put("title", item.title).put("scheduledAt", item.scheduledAt)
+                        .put("category", item.category).put("repeatRule", item.repeatRule).put("leadMinutes", item.leadMinutes)
+                        .put("isAlarm", item.isAlarm).put("notes", item.notes).put("status", item.status).put("createdAt", item.createdAt)
+                        .put("entryType", item.entryType).put("repeatInterval", item.repeatInterval).put("repeatWeekdays", item.repeatWeekdays)
+                        .put("repeatUntil", item.repeatUntil ?: JSONObject.NULL).put("repeatCount", item.repeatCount ?: JSONObject.NULL)
+                        .put("completedOccurrences", item.completedOccurrences).put("alarmSoundUri", item.alarmSoundUri)
+                        .put("alarmVibration", item.alarmVibration).put("alarmVolume", item.alarmVolume))
+                }
+                val backup = JSONObject().put("app", "One Reminder").put("schemaVersion", 3)
+                    .put("exportedAt", System.currentTimeMillis()).put("reminders", array)
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: throw IllegalStateException("The selected file could not be opened.")
+                output.bufferedWriter().use { it.write(backup.toString(2)) }
+                backupFeedback = "Backup exported successfully (" + reminders.size + " schedules)."
+            } catch (error: Exception) {
+                backupFeedback = "Backup export failed: " + (error.localizedMessage ?: "Please choose another location.")
+            }
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             try {
-                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: return@launch
-                val array = JSONObject(raw).getJSONArray("reminders")
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: throw IllegalStateException("The selected backup file could not be opened.")
+                val root = JSONObject(raw)
+                require(root.optString("app", "One Reminder") == "One Reminder") { "This file is not a One Reminder backup." }
+                val schemaVersion = root.optInt("schemaVersion", 1)
+                require(schemaVersion in 1..3) { "This backup version is not supported." }
+                val array = root.optJSONArray("reminders")
+                    ?: throw IllegalArgumentException("The backup is missing its schedules list.")
+                val restoredItems = ArrayList<Reminder>(array.length())
+                val allowedStatuses = setOf("Pending", "Paused", "Overdue", "Completed", "Cancelled")
                 for (i in 0 until array.length()) {
-                    val item = array.getJSONObject(i)
-                    val restored = Reminder(title = item.getString("title"), scheduledAt = item.getLong("scheduledAt"), category = item.optString("category", "Personal"), repeatRule = item.optString("repeatRule", "Never"), leadMinutes = item.optInt("leadMinutes", 0), isAlarm = item.optBoolean("isAlarm", false), notes = item.optString("notes", ""), status = item.optString("status", "Pending"), createdAt = item.optLong("createdAt", System.currentTimeMillis()), entryType = item.optString("entryType", "Reminder"), repeatInterval = item.optInt("repeatInterval", 1), repeatWeekdays = item.optString("repeatWeekdays", ""), repeatUntil = if (item.isNull("repeatUntil")) null else item.optLong("repeatUntil"), repeatCount = if (item.isNull("repeatCount")) null else item.optInt("repeatCount"), completedOccurrences = item.optInt("completedOccurrences", 0), alarmSoundUri = item.optString("alarmSoundUri", ""), alarmVibration = item.optBoolean("alarmVibration", true), alarmVolume = item.optDouble("alarmVolume", 1.0).toFloat()); val restoredId = database.reminderDao().insert(restored); if (restored.status == "Pending") ReminderScheduler.schedule(context, restored.copy(id = restoredId))
+                    val item = array.optJSONObject(i) ?: throw IllegalArgumentException("Schedule " + (i + 1) + " is not valid.")
+                    val title = item.optString("title", "").trim()
+                    val scheduledAt = if (item.has("scheduledAt") && !item.isNull("scheduledAt")) item.optLong("scheduledAt", -1L) else -1L
+                    val status = item.optString("status", "Pending")
+                    val leadMinutes = item.optInt("leadMinutes", 0)
+                    val repeatInterval = item.optInt("repeatInterval", 1)
+                    val repeatCount = if (!item.has("repeatCount") || item.isNull("repeatCount")) null else item.optInt("repeatCount", -1)
+                    val volume = item.optDouble("alarmVolume", 1.0)
+                    require(title.isNotBlank()) { "Schedule " + (i + 1) + " has no title." }
+                    require(scheduledAt > 0L) { "Schedule " + (i + 1) + " has an invalid date or time." }
+                    require(status in allowedStatuses) { "Schedule " + (i + 1) + " has an unknown status." }
+                    require(leadMinutes in 0..10080) { "Schedule " + (i + 1) + " has an invalid alert lead time." }
+                    require(repeatInterval in 1..365) { "Schedule " + (i + 1) + " has an invalid repeat interval." }
+                    require(repeatCount == null || repeatCount > 0) { "Schedule " + (i + 1) + " has an invalid repeat limit." }
+                    require(volume.isFinite() && volume in 0.0..1.0) { "Schedule " + (i + 1) + " has an invalid alarm volume." }
+                    restoredItems += Reminder(title = title, scheduledAt = scheduledAt, category = item.optString("category", "Personal"),
+                        repeatRule = item.optString("repeatRule", "Never"), leadMinutes = leadMinutes, isAlarm = item.optBoolean("isAlarm", false),
+                        notes = item.optString("notes", ""), status = status, createdAt = item.optLong("createdAt", System.currentTimeMillis()),
+                        entryType = item.optString("entryType", "Reminder"), repeatInterval = repeatInterval,
+                        repeatWeekdays = item.optString("repeatWeekdays", ""),
+                        repeatUntil = if (!item.has("repeatUntil") || item.isNull("repeatUntil")) null else item.optLong("repeatUntil"),
+                        repeatCount = repeatCount, completedOccurrences = item.optInt("completedOccurrences", 0).coerceAtLeast(0),
+                        alarmSoundUri = item.optString("alarmSoundUri", ""), alarmVibration = item.optBoolean("alarmVibration", true),
+                        alarmVolume = volume.toFloat())
                 }
-            } catch (_: Exception) { }
+                val ids = database.reminderDao().insertAll(restoredItems)
+                restoredItems.forEachIndexed { index, item -> if (item.status == "Pending") ReminderScheduler.schedule(context, item.copy(id = ids[index])) }
+                backupFeedback = if (restoredItems.isEmpty()) "The backup is valid but contains no schedules. Existing schedules were left unchanged."
+                    else "Backup restored successfully. Added " + restoredItems.size + " schedules; existing schedules were kept."
+            } catch (error: Exception) {
+                backupFeedback = "Restore cancelled. " + (error.localizedMessage ?: "The backup file could not be read.") + " Your existing schedules were not changed."
+            }
         }
     }
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -380,7 +434,8 @@ fun OneReminderApp(database: ReminderDatabase) {
                         else exactAlarmsAllowed = true
                     },
                     onExport = { exportLauncher.launch("one-reminder-backup.json") },
-                    onImport = { importLauncher.launch(arrayOf("application/json")) }
+                    onImport = { importLauncher.launch(arrayOf("application/json")) },
+                    backupFeedback = backupFeedback
                 )
             } else if (page == "Alarms") {
                 val alarms = reminders.filter { it.isAlarm }.sortedBy { it.scheduledAt }
@@ -1237,7 +1292,7 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
     }
 }
 
-@Composable private fun SettingsPage(notificationsAllowed: Boolean, exactAlarmsAllowed: Boolean, onRequestNotifications: () -> Unit, onOpenNotificationSettings: () -> Unit, onRequestExactAlarms: () -> Unit, onExport: () -> Unit, onImport: () -> Unit) {
+@Composable private fun SettingsPage(notificationsAllowed: Boolean, exactAlarmsAllowed: Boolean, onRequestNotifications: () -> Unit, onOpenNotificationSettings: () -> Unit, onRequestExactAlarms: () -> Unit, onExport: () -> Unit, onImport: () -> Unit, backupFeedback: String) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Settings", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
@@ -1270,6 +1325,7 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text("Export backup") }
                 OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) { Text("Import backup") }
+                if (backupFeedback.isNotBlank()) Text(backupFeedback, color = if (backupFeedback.contains("successfully")) Color(0xFF23845B) else if (backupFeedback.startsWith("Restore cancelled") || backupFeedback.startsWith("Backup export failed")) Color(0xFFB4533C) else Muted, fontSize = 12.sp)
             }
         }
         Text("Your reminders are stored locally on this device. Notification delivery and exact alarms depend on Android permissions and device settings.", color = Muted, fontSize = 12.sp)
