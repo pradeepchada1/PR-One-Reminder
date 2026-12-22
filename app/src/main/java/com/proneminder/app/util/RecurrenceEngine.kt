@@ -84,17 +84,30 @@ object RecurrenceEngine {
                 calendar.timeInMillis = found
             }
             "Monthly" -> {
-                val day = calendar.get(Calendar.DAY_OF_MONTH)
-                calendar.set(Calendar.DAY_OF_MONTH, 1)
-                calendar.add(Calendar.MONTH, interval)
-                calendar.set(Calendar.DAY_OF_MONTH, minOf(day, calendar.getActualMaximum(Calendar.DAY_OF_MONTH)))
+                // Calculate each month from the original anchor, not the previously
+                // clamped date (e.g. Jan 31 -> Feb 28 -> Mar 31).
+                val anchor = Calendar.getInstance().apply {
+                    timeInMillis = reminder.recurrenceAnchorAt?.takeIf { it > 0L } ?: reminder.scheduledAt
+                }
+                val anchorDay = anchor.get(Calendar.DAY_OF_MONTH)
+                anchor.set(Calendar.DAY_OF_MONTH, 1)
+                anchor.add(Calendar.MONTH, interval * (reminder.completedOccurrences + 1))
+                anchor.set(Calendar.DAY_OF_MONTH, minOf(anchorDay, anchor.getActualMaximum(Calendar.DAY_OF_MONTH)))
+                calendar.timeInMillis = anchor.timeInMillis
             }
             "Yearly" -> {
-                val month = calendar.get(Calendar.MONTH)
-                val day = calendar.get(Calendar.DAY_OF_MONTH)
-                calendar.add(Calendar.YEAR, interval)
-                calendar.set(Calendar.MONTH, month)
-                calendar.set(Calendar.DAY_OF_MONTH, minOf(day, calendar.getActualMaximum(Calendar.DAY_OF_MONTH)))
+                // Keep the original month/day so leap-day schedules return to Feb 29
+                // in leap years instead of permanently drifting to Feb 28.
+                val anchor = Calendar.getInstance().apply {
+                    timeInMillis = reminder.recurrenceAnchorAt?.takeIf { it > 0L } ?: reminder.scheduledAt
+                }
+                val month = anchor.get(Calendar.MONTH)
+                val day = anchor.get(Calendar.DAY_OF_MONTH)
+                anchor.set(Calendar.DAY_OF_MONTH, 1)
+                anchor.add(Calendar.YEAR, interval * (reminder.completedOccurrences + 1))
+                anchor.set(Calendar.MONTH, month)
+                anchor.set(Calendar.DAY_OF_MONTH, minOf(day, anchor.getActualMaximum(Calendar.DAY_OF_MONTH)))
+                calendar.timeInMillis = anchor.timeInMillis
             }
             "Custom" -> calendar.add(Calendar.DAY_OF_YEAR, interval)
             else -> return null
