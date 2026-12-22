@@ -39,23 +39,18 @@ class ReminderReceiver : BroadcastReceiver() {
                             }
                         }
                         ACTION_DISMISS, ACTION_COMPLETE -> {
-                            ReminderScheduler.cancel(context, id)
-                            if (reminder.repeatRule != "Never") {
-                                val nextAt = RecurrenceEngine.next(reminder)
-                                if (nextAt != null) {
-                                    val nextReminder = reminder.copy(
-                                        scheduledAt = nextAt,
-                                        snoozedUntil = null,
-                                        completedOccurrences = reminder.completedOccurrences + 1,
-                                        status = "Pending"
-                                    )
-                                    dao.update(nextReminder)
-                                    ReminderScheduler.schedule(context, nextReminder)
-                                } else {
-                                    dao.setStatus(id, "Completed")
-                                }
+                            val nextAt = if (reminder.repeatRule != "Never") RecurrenceEngine.next(reminder) else null
+                            val changed = if (nextAt != null) {
+                                dao.advanceOccurrenceIfCurrent(id, reminder.scheduledAt, nextAt)
                             } else {
-                                dao.setStatus(id, "Completed")
+                                dao.completeOccurrenceIfCurrent(id, reminder.scheduledAt)
+                            }
+                            if (changed == 1) {
+                                ReminderScheduler.cancel(context, id)
+                                if (nextAt != null) {
+                                    val updated = dao.getById(id)
+                                    if (updated != null) ReminderScheduler.schedule(context, updated)
+                                }
                             }
                         }
                     }
