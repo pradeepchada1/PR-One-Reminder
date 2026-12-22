@@ -105,7 +105,8 @@ fun OneReminderApp(database: ReminderDatabase) {
                         .put("entryType", item.entryType).put("repeatInterval", item.repeatInterval).put("repeatWeekdays", item.repeatWeekdays)
                         .put("repeatUntil", item.repeatUntil ?: JSONObject.NULL).put("repeatCount", item.repeatCount ?: JSONObject.NULL)
                         .put("completedOccurrences", item.completedOccurrences).put("alarmSoundUri", item.alarmSoundUri)
-                        .put("alarmVibration", item.alarmVibration).put("alarmVolume", item.alarmVolume))
+                         .put("alarmVibration", item.alarmVibration).put("alarmVolume", item.alarmVolume)
+                        .put("snoozedUntil", item.snoozedUntil ?: JSONObject.NULL))
                 }
                 val backup = JSONObject().put("app", "One Reminder").put("schemaVersion", 3)
                     .put("exportedAt", System.currentTimeMillis()).put("reminders", array)
@@ -127,7 +128,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                 val root = JSONObject(raw)
                 require(root.optString("app", "") == "One Reminder") { "This file is not a One Reminder backup." }
                 val schemaVersion = root.optInt("schemaVersion", 1)
-                require(schemaVersion in 1..3) { "This backup version is not supported." }
+                require(schemaVersion in 1..4) { "This backup version is not supported." }
                 val array = root.optJSONArray("reminders")
                     ?: throw IllegalArgumentException("The backup is missing its schedules list.")
                 require(array.length() <= 5000) { "This backup contains too many schedules (maximum 5,000)." }
@@ -151,6 +152,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                     val completedOccurrences = item.optInt("completedOccurrences", 0)
                     val createdAt = item.optLong("createdAt", System.currentTimeMillis())
                     val volume = item.optDouble("alarmVolume", 1.0)
+                    val snoozedUntil = if (!item.has("snoozedUntil") || item.isNull("snoozedUntil")) null else item.optLong("snoozedUntil", -1L)
                     require(title.isNotBlank()) { "Schedule " + (i + 1) + " has no title." }
                     require(scheduledAt > 0L) { "Schedule " + (i + 1) + " has an invalid date or time." }
                     require(status in allowedStatuses) { "Schedule " + (i + 1) + " has an unknown status." }
@@ -158,6 +160,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                     require(entryType in allowedEntryTypes) { "Schedule " + (i + 1) + " has an unknown schedule type." }
                     require(createdAt > 0L) { "Schedule " + (i + 1) + " has an invalid creation date." }
                     require(completedOccurrences >= 0) { "Schedule " + (i + 1) + " has an invalid completion count." }
+                    require(snoozedUntil == null || snoozedUntil > 0L) { "Schedule " + (i + 1) + " has an invalid snooze time." }
                     require(repeatUntil == null || repeatUntil > 0L) { "Schedule " + (i + 1) + " has an invalid repeat end date." }
                     require(repeatRule != "Selected weekdays" || (selectedWeekdays.isNotEmpty() && selectedWeekdays.all { it in 1..7 } && selectedWeekdays.distinct().size == selectedWeekdays.size)) { "Schedule " + (i + 1) + " has invalid selected weekdays." }
                     require(leadMinutes in 0..10080) { "Schedule " + (i + 1) + " has an invalid alert lead time." }
@@ -172,7 +175,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                         repeatUntil = repeatUntil,
                         repeatCount = repeatCount, completedOccurrences = completedOccurrences,
                         alarmSoundUri = item.optString("alarmSoundUri", ""), alarmVibration = item.optBoolean("alarmVibration", true),
-                        alarmVolume = volume.toFloat())
+                        alarmVolume = volume.toFloat(), snoozedUntil = snoozedUntil)
                 }
                 val ids = database.reminderDao().insertAll(restoredItems)
                 restoredItems.forEachIndexed { index, item -> if (item.status == "Pending") ReminderScheduler.schedule(context, item.copy(id = ids[index])) }
