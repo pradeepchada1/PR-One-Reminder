@@ -14,19 +14,29 @@ object ReminderRecovery {
         val now = System.currentTimeMillis()
 
         dao.pendingAll().forEach { original ->
-            if (original.snoozedUntil != null && original.snoozedUntil > 0L) {
-                // A snooze is a temporary alert time; never use it to advance the recurrence anchor.
-                ReminderScheduler.schedule(context, original)
-                return@forEach
-            }
-            if (original.scheduledAt > now) {
+            val hasSnooze = original.snoozedUntil?.let { it > 0L } == true
+            if (hasSnooze && original.snoozedUntil!! > now) {
+                // A future snooze is a temporary alert time; never use it to advance the recurrence anchor.
                 ReminderScheduler.schedule(context, original)
                 return@forEach
             }
 
-            if (original.repeatRule == "Never") {
-                val changed = dao.markOneTimeOverdueIfCurrent(original.id, original.scheduledAt)
-                if (changed == 1) ReminderScheduler.cancel(context, original.id)
+            val current = if (hasSnooze) {
+                // An expired snooze must not bypass overdue/recurrence recovery. Clear it
+                // with a compare-and-set so a concurrent new snooze is never overwritten.
+                val cleared = dao.clearExpiredSnoozeIfCurrent(original.id, original.scheduledAt, now)
+                if (cleared != 1) return@forEach
+                original.copy(snoozedUntil = null)
+            } else original
+
+            if (current.scheduledAt > now) {
+                ReminderScheduler.schedule(context, current)
+                return@forEach
+            }
+
+            if (current.repeatRule == "Never") {
+                val changed = dao.markOneTimeOverdueIfCurrent(current.id, current.scheduledAt)
+                if (changed == 1) ReminderScheduler.cancel(context, current.id)
                 return@forEach
             }
 
@@ -34,8 +44,8 @@ object ReminderRecovery {
             // each additional past occurrence while searching for the next future one.
             // Keep one stable anchor throughout the entire catch-up loop so a short
             // month (or a non-leap year) cannot permanently shift the recurrence date.
-            var cursor = original.copy(
-                recurrenceAnchorAt = original.recurrenceAnchorAt ?: original.scheduledAt
+            var cursor = current.copy(
+                recurrenceAnchorAt = current.recurrenceAnchorAt ?: current.scheduledAt
             )
             var missedOccurrences = 1
             var candidate = RecurrenceEngine.next(cursor)
@@ -52,26 +62,26 @@ object ReminderRecovery {
             when {
                 candidate != null && candidate > now -> {
                     val changed = dao.recoverToNextOccurrenceIfCurrent(
-                        original.id, original.scheduledAt, candidate, missedOccurrences
+                        current.id, current.scheduledAt, candidate, missedOccurrences
                     )
                     if (changed == 1) {
-                        val recovered = dao.getById(original.id)
+                        val recovered = dao.getById(current.id)
                         if (recovered != null) ReminderScheduler.schedule(context, recovered)
                     }
                 }
                 candidate == null -> {
                     val changed = dao.completeRecoveredOccurrencesIfCurrent(
-                        original.id, original.scheduledAt, missedOccurrences
+                        current.id, current.scheduledAt, missedOccurrences
                     )
-                    if (changed == 1) ReminderScheduler.cancel(context, original.id)
+                    if (changed == 1) ReminderScheduler.cancel(context, current.id)
                 }
                 else -> {
                     // The catch-up safety cap was reached while occurrences were still past.
                     // Keep the last missed occurrence visible for review, without racing user actions.
                     val changed = dao.keepRecoveryOverdueIfCurrent(
-                        original.id, original.scheduledAt, cursor.scheduledAt, missedOccurrences
+                        current.id, current.scheduledAt, cursor.scheduledAt, missedOccurrences
                     )
-                    if (changed == 1) ReminderScheduler.cancel(context, original.id)
+                    if (changed == 1) ReminderScheduler.cancel(context, current.id)
                 }
             }
         }
