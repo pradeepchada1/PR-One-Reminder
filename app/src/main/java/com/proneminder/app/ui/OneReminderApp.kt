@@ -1490,8 +1490,28 @@ fun OneReminderApp(database: ReminderDatabase) {
     var selectedAt by remember { mutableLongStateOf(cal.timeInMillis) }
     val dateText = SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(selectedAt))
     val timeText = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(selectedAt))
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Create a schedule", color = Ink, fontWeight = FontWeight.Bold) }, text = {
-        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.94f).padding(horizontal = 8.dp, vertical = 10.dp),
+            shape = RoundedCornerShape(26.dp),
+            color = Canvas
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("CREATE NEW", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        Text("Create your plan", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("Set the details, timing and alerts", color = Muted, fontSize = 11.sp)
+                    }
+                    TextButton(onClick = onDismiss) { Text("Close") }
+                }
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(13.dp)
+                ) {
             OutlinedTextField(value = title, onValueChange = { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (entryType == "Trip") "Trip name" else "What do you need to remember?") }, placeholder = { Text("Give it a clear, memorable title") }, singleLine = true, shape = RoundedCornerShape(14.dp))
             Text("WHAT ARE YOU PLANNING?", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
             Text("Choose the type that best fits your plan.", color = Muted, fontSize = 11.sp)
@@ -1721,9 +1741,23 @@ fun OneReminderApp(database: ReminderDatabase) {
             }
             Text("EXTRA DETAILS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             OutlinedTextField(value = notes, onValueChange = { notes = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (entryType == "Trip") "Destination, itinerary & packing checklist" else "Notes (optional)") }, placeholder = { if (entryType == "Trip") Text("Destination: ...\nItinerary: ...\nPacking: ...") else Text("Add helpful details (optional)") }, minLines = if (entryType == "Trip") 4 else 2, shape = RoundedCornerShape(14.dp))
+                }
+                Row(
+                    Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    Button(
+                        onClick = { onSave(Reminder(title = title.trim(), scheduledAt = selectedAt, category = category, repeatRule = repeat, leadMinutes = lead, isAlarm = alarm, notes = notes, entryType = entryType, repeatInterval = repeatIntervalText.toIntOrNull()?.coerceIn(1, 365) ?: 1, repeatWeekdays = selectedWeekdays.sorted().joinToString(","), repeatUntil = if (repeatUntilEnabled) repeatUntil else null, repeatCount = repeatCountText.toIntOrNull()?.coerceIn(1, 9999), alarmSoundUri = alarmSoundUri, alarmVibration = alarmVibration, alarmVolume = alarmVolume)) },
+                        enabled = title.isNotBlank(),
+                        modifier = Modifier.weight(1.5f).heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) { Text("Save schedule") }
+                }
+            }
         }
-    }, confirmButton = { TextButton(enabled = title.isNotBlank(), onClick = { onSave(Reminder(title = title.trim(), scheduledAt = selectedAt, category = category, repeatRule = repeat, leadMinutes = lead, isAlarm = alarm, notes = notes, entryType = entryType, repeatInterval = repeatIntervalText.toIntOrNull()?.coerceIn(1, 365) ?: 1, repeatWeekdays = selectedWeekdays.sorted().joinToString(","), repeatUntil = if (repeatUntilEnabled) repeatUntil else null, repeatCount = repeatCountText.toIntOrNull()?.coerceIn(1, 9999), alarmSoundUri = alarmSoundUri, alarmVibration = alarmVibration, alarmVolume = alarmVolume)) }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+    }
 }
 private fun sameDay(millis: Long): Boolean {
     val a = Calendar.getInstance().apply { timeInMillis = millis }
