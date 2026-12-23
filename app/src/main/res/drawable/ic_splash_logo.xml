@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Compact splash mark with generous clear space to prevent system clipping. -->
+    <path android:fillColor="#258BEA" android:pathData="M35,25h27a7,7 0,0 1,7 7v43a7,7 0,0 1,-7 7h-27a7,7 0,0 1,-7 -7v-43a7,7 0,0 1,7 -7z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M39,40h19v3h-19zM39,49h19v3h-19zM39,58h13v3h-13z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M68,53a16,16 0,1 1,0 32a16,16 0,0 1,0 -32z" />
+    <path android:fillColor="#258BEA" android:pathData="M66,58h4v10l7,4 -2,3 -9,-5zM66,55h4v4h-4z" />
+</vector>
