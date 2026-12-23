@@ -1077,7 +1077,30 @@ fun OneReminderApp(database: ReminderDatabase) {
                     Text("6  ·  Packing checklist", color = Ink, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Text(checklist.count { it.second }.toString() + "/" + checklist.size + " packed", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
-                if (checklist.isNotEmpty()) LinearProgressIndicator(progress = { checklist.count { it.second }.toFloat() / checklist.size.toFloat() }, modifier = Modifier.fillMaxWidth(), color = Blue, trackColor = Canvas)
+                if (checklist.isNotEmpty()) {
+                    LinearProgressIndicator(
+                        progress = { checklist.count { it.second }.toFloat() / checklist.size.toFloat() },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Blue,
+                        trackColor = Canvas
+                    )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (checklist.all { it.second }) "Everything is packed!" else "${checklist.count { !it.second }} items left to pack",
+                            color = Muted,
+                            fontSize = 11.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = {
+                            val markPacked = !checklist.all { it.second }
+                            for (index in checklist.indices) checklist[index] = checklist[index].first to markPacked
+                        }) {
+                            Text(if (checklist.all { it.second }) "Unmark all" else "Mark all packed", color = Blue, fontSize = 11.sp)
+                        }
+                    }
+                } else {
+                    Text("Your packing list is empty. Add essentials or create your own items below.", color = Muted, fontSize = 12.sp)
+                }
                 OutlinedButton(onClick = {
                     listOf("ID / documents", "Tickets / bookings", "Wallet", "Phone charger", "Clothes", "Personal essentials").forEach { item ->
                         if (checklist.none { it.first.equals(item, ignoreCase = true) }) checklist.add(item to false)
