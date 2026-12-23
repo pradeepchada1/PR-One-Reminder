@@ -992,9 +992,21 @@ fun OneReminderApp(database: ReminderDatabase) {
                         val weekdayOptions = listOf("Sun" to Calendar.SUNDAY, "Mon" to Calendar.MONDAY, "Tue" to Calendar.TUESDAY, "Wed" to Calendar.WEDNESDAY, "Thu" to Calendar.THURSDAY, "Fri" to Calendar.FRIDAY, "Sat" to Calendar.SATURDAY)
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                             weekdayOptions.forEach { (label, day) ->
-                                FilterChip(selected = day in repeatWeekdays, onClick = {
-                                    repeatWeekdays = if (day in repeatWeekdays) repeatWeekdays - day else repeatWeekdays + day
-                                }, label = { Text(label, fontSize = 10.sp) })
+                                val fullDay = when (day) {
+                                    Calendar.SUNDAY -> "Sunday"
+                                    Calendar.MONDAY -> "Monday"
+                                    Calendar.TUESDAY -> "Tuesday"
+                                    Calendar.WEDNESDAY -> "Wednesday"
+                                    Calendar.THURSDAY -> "Thursday"
+                                    Calendar.FRIDAY -> "Friday"
+                                    else -> "Saturday"
+                                }
+                                FilterChip(
+                                    selected = day in repeatWeekdays,
+                                    onClick = { repeatWeekdays = if (day in repeatWeekdays) repeatWeekdays - day else repeatWeekdays + day },
+                                    modifier = Modifier.semantics { contentDescription = "Repeat on $fullDay" },
+                                    label = { Text(label, fontSize = 10.sp) }
+                                )
                             }
                         }
                     }
@@ -1374,7 +1386,21 @@ fun OneReminderApp(database: ReminderDatabase) {
                     val weekdayLabels = listOf("Sun" to Calendar.SUNDAY, "Mon" to Calendar.MONDAY, "Tue" to Calendar.TUESDAY, "Wed" to Calendar.WEDNESDAY, "Thu" to Calendar.THURSDAY, "Fri" to Calendar.FRIDAY, "Sat" to Calendar.SATURDAY)
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         weekdayLabels.forEach { (label, day) ->
-                            FilterChip(selected = day in selectedWeekdays, onClick = { selectedWeekdays = if (day in selectedWeekdays) selectedWeekdays - day else selectedWeekdays + day }, label = { Text(label, fontSize = 10.sp) })
+                            val fullDay = when (day) {
+                                Calendar.SUNDAY -> "Sunday"
+                                Calendar.MONDAY -> "Monday"
+                                Calendar.TUESDAY -> "Tuesday"
+                                Calendar.WEDNESDAY -> "Wednesday"
+                                Calendar.THURSDAY -> "Thursday"
+                                Calendar.FRIDAY -> "Friday"
+                                else -> "Saturday"
+                            }
+                            FilterChip(
+                                selected = day in selectedWeekdays,
+                                onClick = { selectedWeekdays = if (day in selectedWeekdays) selectedWeekdays - day else selectedWeekdays + day },
+                                modifier = Modifier.semantics { contentDescription = "Repeat on $fullDay" },
+                                label = { Text(label, fontSize = 10.sp) }
+                            )
                         }
                     }
                 }
