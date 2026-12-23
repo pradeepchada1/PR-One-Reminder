@@ -433,8 +433,8 @@ fun OneReminderApp(database: ReminderDatabase) {
                     if (showPlanHistory) Text("Completed and missed items will appear here.", color = Muted)
                     else if (showPlanTrips) Text("No trips yet. Start here to add your destination, travel details, itinerary, packing list and budget.", color = Muted)
                     else EmptyAgenda { showCreate = true }
-                } else LazyColumn(Modifier.heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(planItems, key = { it.id }) { item ->
+                } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    planItems.forEach { item ->
                         if (showPlanTrips) {
                             TripPlanCard(
                                 reminder = item,
@@ -635,8 +635,8 @@ fun OneReminderApp(database: ReminderDatabase) {
                             }
                         }
                     }
-                } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(visibleAlarms, key = { it.id }) { item ->
+                } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    visibleAlarms.forEach { item ->
                         ReminderRow(item,
                             onComplete = { scope.launch { completeReminderOccurrence(context, database, item) } },
                             onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } },
