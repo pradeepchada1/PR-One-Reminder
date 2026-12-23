@@ -360,9 +360,33 @@ fun OneReminderApp(database: ReminderDatabase) {
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !showPlanHistory && !showPlanTrips, onClick = { showPlanHistory = false; showPlanTrips = false }, label = { Text("Tasks") })
-                    FilterChip(selected = showPlanTrips, onClick = { showPlanTrips = true; showPlanHistory = false }, label = { Text("Trips") })
-                    FilterChip(selected = showPlanHistory, onClick = { showPlanHistory = true; showPlanTrips = false }, label = { Text("History") })
+                    FilterChip(
+                        selected = !showPlanHistory && !showPlanTrips,
+                        onClick = { showPlanHistory = false; showPlanTrips = false },
+                        modifier = Modifier.semantics {
+                            contentDescription = "Show tasks"
+                            stateDescription = if (!showPlanHistory && !showPlanTrips) "Selected" else "Not selected"
+                        },
+                        label = { Text("Tasks") }
+                    )
+                    FilterChip(
+                        selected = showPlanTrips,
+                        onClick = { showPlanTrips = true; showPlanHistory = false },
+                        modifier = Modifier.semantics {
+                            contentDescription = "Show trips"
+                            stateDescription = if (showPlanTrips) "Selected" else "Not selected"
+                        },
+                        label = { Text("Trips") }
+                    )
+                    FilterChip(
+                        selected = showPlanHistory,
+                        onClick = { showPlanHistory = true; showPlanTrips = false },
+                        modifier = Modifier.semantics {
+                            contentDescription = "Show history"
+                            stateDescription = if (showPlanHistory) "Selected" else "Not selected"
+                        },
+                        label = { Text("History") }
+                    )
                 }
                 val planItems = when {
                     showPlanHistory -> reminders.filter { it.status == "Completed" || it.status == "Overdue" }.sortedByDescending { it.scheduledAt }
@@ -537,6 +561,10 @@ fun OneReminderApp(database: ReminderDatabase) {
                         FilterChip(
                             selected = alarmFilter == filter,
                             onClick = { alarmFilter = filter },
+                            modifier = Modifier.semantics {
+                                contentDescription = "Filter alarms by $filter"
+                                stateDescription = if (alarmFilter == filter) "Selected" else "Not selected"
+                            },
                             label = { Text("$filter ($count)", fontSize = 11.sp) }
                         )
                     }
@@ -1331,7 +1359,10 @@ fun OneReminderApp(database: ReminderDatabase) {
                         selected = entryType == option,
                         onClick = { entryType = option; if (option == "Trip") category = "Travel" },
                         label = { Text(option, fontSize = 11.sp) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).semantics {
+                            contentDescription = "Entry type: $option"
+                            stateDescription = if (entryType == option) "Selected" else "Not selected"
+                        }
                     )
                 }
             }
