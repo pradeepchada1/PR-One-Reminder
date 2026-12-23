@@ -283,13 +283,13 @@ fun OneReminderApp(database: ReminderDatabase) {
             Spacer(Modifier.height(18.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(48.dp).background(Blue.copy(alpha = .10f), RoundedCornerShape(14.dp)),
+                    Modifier.size(52.dp).background(Blue.copy(alpha = .10f), RoundedCornerShape(15.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
                         painter = androidx.compose.ui.res.painterResource(id = com.pronereminder.app.R.drawable.ic_one_reminder),
                         contentDescription = "One Reminder logo",
-                        modifier = Modifier.size(42.dp).clip(RoundedCornerShape(9.dp)),
+                        modifier = Modifier.size(50.dp).clip(RoundedCornerShape(10.dp)),
                         contentScale = androidx.compose.ui.layout.ContentScale.Fit
                     )
                 }
@@ -775,7 +775,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     if (showSpeechSetup) AlertDialog(
         onDismissRequest = { showSpeechSetup = false },
         title = { Text("Set up voice input", color = Ink, fontWeight = FontWeight.Bold) },
-        text = { Text("Android needs a speech-recognition service to turn your voice into text. One Reminder now listens inside the app, but your phone must have an enabled recognition service and microphone access. Install or enable the Google app / speech services, then try Speak again.", color = Muted) },
+        text = { Text("Android needs a speech-recognition service to turn your voice into text. One Reminder listens inside the app, but Android still needs an enabled speech-recognition service and microphone access. Install or enable Google speech services, then close and reopen One Reminder so Android can register the service before trying Speak again.", color = Muted) },
         confirmButton = { TextButton(onClick = {
             showSpeechSetup = false
             try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.googlequicksearchbox"))) }
@@ -905,14 +905,14 @@ fun OneReminderApp(database: ReminderDatabase) {
                         Text(if (destination.isBlank()) "Add a destination to get your trip organised." else "Your trip to " + destination, color = Muted, fontSize = 12.sp)
                     }
                 }
-                Text("1  ·  Destination & travellers", color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                TripSectionHeader("1", "Destination & travellers")
                 OutlinedTextField(origin, { origin = it }, label = { Text("Starting from") }, placeholder = { Text("City, station or airport") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(destination, { destination = it }, label = { Text("Going to") }, placeholder = { Text("City, place or destination") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(companions, { companions = it }, label = { Text("Who is travelling? (optional)") }, placeholder = { Text("Names separated by commas") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (origin.isNotBlank() && destination.isNotBlank()) {
                     OutlinedButton(onClick = { openExternal("https://www.google.com/maps/dir/?api=1&origin=" + Uri.encode(origin) + "&destination=" + Uri.encode(destination)) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Open route from $origin to $destination in Maps" }) { Text("Open route in Maps") }
                 }
-                Text("2  ·  Travel dates", color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                TripSectionHeader("2", "Travel dates")
                 OutlinedButton(onClick = {
                     val cal = Calendar.getInstance().apply { timeInMillis = departureAt }
                     DatePickerDialog(context, { _, y, m, d -> cal.set(y, m, d); departureAt = cal.timeInMillis }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
@@ -922,7 +922,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                     TimePickerDialog(context, { _, h, min -> cal.set(Calendar.HOUR_OF_DAY, h); cal.set(Calendar.MINUTE, min); departureAt = cal.timeInMillis }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), false).show()
                 }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Choose departure time" }) { Text("Departure time: " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(departureAt))) }
                 Divider()
-                Text("3  ·  Transport & tickets", color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                TripSectionHeader("3", "Transport & tickets")
                 var transportExpanded by remember { mutableStateOf(false) }
                 Box {
                     OutlinedButton(onClick = { transportExpanded = true }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Choose transport type, currently $transport" }) { Text("Transport: " + transport, modifier = Modifier.fillMaxWidth()) }
@@ -935,13 +935,13 @@ fun OneReminderApp(database: ReminderDatabase) {
                 OutlinedTextField(ticketLink, { ticketLink = it }, label = { Text("Ticket or booking URL (optional)") }, placeholder = { Text("https://…") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (ticketLink.isNotBlank()) OutlinedButton(onClick = { openExternal(ticketLink) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Open saved ticket or booking link" }) { Text("Open ticket / booking") }
                 Divider()
-                Text("4  ·  Stay details", color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                TripSectionHeader("4", "Stay details")
                 OutlinedTextField(stayName, { stayName = it }, label = { Text("Hotel / accommodation") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(stayAddress, { stayAddress = it }, label = { Text("Address / check-in notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                 OutlinedTextField(stayConfirmation, { stayConfirmation = it }, label = { Text("Stay confirmation reference") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (stayAddress.isNotBlank()) OutlinedButton(onClick = { openExternal("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(stayAddress)) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Find accommodation at $stayAddress in Maps" }) { Text("Find accommodation in Maps") }
                 Divider()
-                Text("5  ·  Day-by-day itinerary", color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                TripSectionHeader("5", "Day-by-day itinerary")
                 if (days.isEmpty()) Text("Add your first day and list the places or activities.", color = Muted, fontSize = 12.sp)
                 days.forEachIndexed { index, day ->
                     Card(colors = CardDefaults.cardColors(containerColor = Canvas), shape = RoundedCornerShape(14.dp)) {
@@ -985,7 +985,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                     TextButton(onClick = { if (newItem.isNotBlank()) { checklist.add(newItem.trim() to false); newItem = "" } }) { Text("Add") }
                 }
                 Divider()
-                Text("7  ·  Trip budget & expenses", color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                TripSectionHeader("7", "Trip budget & expenses")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(budgetCurrency, { budgetCurrency = it.take(5).uppercase(Locale.ROOT) }, modifier = Modifier.width(92.dp), label = { Text("Currency") }, singleLine = true)
                     OutlinedTextField(budgetText, { budgetText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(14) }, modifier = Modifier.weight(1f), label = { Text("Total budget") }, singleLine = true)
@@ -1014,7 +1014,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                     }
                 }, modifier = Modifier.fillMaxWidth()) { Text("+ Add expense") }
                 Divider()
-                Text("8  ·  Return reminder", color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                TripSectionHeader("8", "Return reminder")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         returnEnabled,
@@ -1036,8 +1036,6 @@ fun OneReminderApp(database: ReminderDatabase) {
                         TimePickerDialog(context, { _, h, min -> cal.set(Calendar.HOUR_OF_DAY, h); cal.set(Calendar.MINUTE, min); returnAt = cal.timeInMillis }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), false).show()
                     }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Choose return reminder time" }) { Text("Return reminder time: " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(returnAt))) }
                 }
-            }
-        },
                 }
                 Row(
                     Modifier.fillMaxWidth().background(Color.White).padding(14.dp),
@@ -1080,6 +1078,16 @@ fun OneReminderApp(database: ReminderDatabase) {
                 }
             }
         }
+    }
+}
+
+@Composable private fun TripSectionHeader(number: String, title: String) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Surface(color = Blue.copy(alpha = .10f), shape = RoundedCornerShape(10.dp)) {
+            Text(number, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = Blue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 
