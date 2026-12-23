@@ -542,6 +542,27 @@ fun OneReminderApp(database: ReminderDatabase) {
                     else -> reminders.filter { it.entryType == "Task" && it.status == "Pending" }.sortedBy { it.scheduledAt }
                 }
                 Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        when {
+                            showPlanHistory -> "Your history"
+                            showPlanTrips -> "Your trips"
+                            else -> "Your tasks"
+                        },
+                        color = Ink,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "${planItems.size} ${if (planItems.size == 1) "item" else "items"}",
+                        color = Muted,
+                        fontSize = 12.sp
+                    )
+                }
                 if (showPlanTrips) {
                     Button(onClick = { newEntryType = "Trip"; showCreate = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("＋  Plan a new trip") }
                 }
