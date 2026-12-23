@@ -93,6 +93,8 @@ fun OneReminderApp(database: ReminderDatabase) {
     var showPlanTrips by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
     var backupFeedback by remember { mutableStateOf("") }
+    var showNotificationEducation by remember { mutableStateOf(false) }
+    var showExactAlarmEducation by remember { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             try {
@@ -434,18 +436,21 @@ fun OneReminderApp(database: ReminderDatabase) {
                     notificationsAllowed = notificationsAllowed,
                     exactAlarmsAllowed = exactAlarmsAllowed,
                     onRequestNotifications = {
-                        if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        if (Build.VERSION.SDK_INT >= 33) showNotificationEducation = true
                         else notificationsAllowed = true
                     },
                     onOpenNotificationSettings = {
                         exactAlarmSettingsLauncher.launch(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
                     },
                     onRequestExactAlarms = {
-                        if (Build.VERSION.SDK_INT >= 31) exactAlarmSettingsLauncher.launch(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
+                        if (Build.VERSION.SDK_INT >= 31) showExactAlarmEducation = true
                         else exactAlarmsAllowed = true
                     },
                     onExport = { exportLauncher.launch("one-reminder-backup.json") },
                     onImport = { importLauncher.launch(arrayOf("application/json")) },
+                    onOpenDeviceSettings = {
+                        try { exactAlarmSettingsLauncher.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) } catch (_: Exception) { }
+                    },
                     backupFeedback = backupFeedback
                 )
             } else if (page == "Alarms") {
@@ -644,6 +649,28 @@ fun OneReminderApp(database: ReminderDatabase) {
         }
         showCreate = false
     })
+    if (showNotificationEducation) AlertDialog(
+        onDismissRequest = { showNotificationEducation = false },
+        title = { Text("Allow reminder notifications", color = Ink, fontWeight = FontWeight.Bold) },
+        text = { Text("One Reminder uses notifications to show scheduled reminders, alarm actions and status updates. If notifications are blocked, alerts may not be visible even when a schedule fires.", color = Muted) },
+        confirmButton = { TextButton(onClick = {
+            showNotificationEducation = false
+            if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }) { Text("Continue") } },
+        dismissButton = { TextButton(onClick = { showNotificationEducation = false }) { Text("Not now") } }
+    )
+    if (showExactAlarmEducation) AlertDialog(
+        onDismissRequest = { showExactAlarmEducation = false },
+        title = { Text("Allow exact alarms", color = Ink, fontWeight = FontWeight.Bold) },
+        text = { Text("Exact-alarm access helps Android deliver reminders close to the time you choose. Without it, Android may delay alerts, especially during battery-saving periods. You can change this permission later in system settings.", color = Muted) },
+        confirmButton = { TextButton(onClick = {
+            showExactAlarmEducation = false
+            if (Build.VERSION.SDK_INT >= 31) {
+                try { exactAlarmSettingsLauncher.launch(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName))) } catch (_: Exception) { }
+            }
+        }) { Text("Open permission settings") } },
+        dismissButton = { TextButton(onClick = { showExactAlarmEducation = false }) { Text("Not now") } }
+    )
 }
 
 
@@ -1478,7 +1505,7 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
     }
 }
 
-@Composable private fun SettingsPage(notificationsAllowed: Boolean, exactAlarmsAllowed: Boolean, onRequestNotifications: () -> Unit, onOpenNotificationSettings: () -> Unit, onRequestExactAlarms: () -> Unit, onExport: () -> Unit, onImport: () -> Unit, backupFeedback: String) {
+@Composable private fun SettingsPage(notificationsAllowed: Boolean, exactAlarmsAllowed: Boolean, onRequestNotifications: () -> Unit, onOpenNotificationSettings: () -> Unit, onRequestExactAlarms: () -> Unit, onExport: () -> Unit, onImport: () -> Unit, onOpenDeviceSettings: () -> Unit, backupFeedback: String) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Settings", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
@@ -1502,6 +1529,18 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
                     if (exactAlarmsAllowed) Text("Ready", color = Color(0xFF23845B), fontWeight = FontWeight.SemiBold)
                     else Button(onClick = onRequestExactAlarms) { Text("Enable") }
                 }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Device reliability check", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("Run these checks on your phone before relying on important alarms:", color = Muted, fontSize = 12.sp)
+                Text("1. Create a test alarm 2–3 minutes ahead and confirm it appears.", color = Ink, fontSize = 12.sp)
+                Text("2. Lock the screen and confirm the alert is delivered.", color = Ink, fontSize = 12.sp)
+                Text("3. Restart the phone and confirm a future test alarm is restored.", color = Ink, fontSize = 12.sp)
+                Text("4. Review battery/background restrictions if alerts are delayed. Menu names vary by device manufacturer.", color = Ink, fontSize = 12.sp)
+                OutlinedButton(onClick = onOpenDeviceSettings, modifier = Modifier.fillMaxWidth()) { Text("Open app & battery settings") }
+                Text("These checks must be performed on the physical device; the app cannot verify reboot delivery from this screen.", color = Muted, fontSize = 11.sp)
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
