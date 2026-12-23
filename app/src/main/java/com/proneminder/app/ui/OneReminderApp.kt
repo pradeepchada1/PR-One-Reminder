@@ -514,7 +514,8 @@ fun OneReminderApp(database: ReminderDatabase) {
                     onExport = { exportLauncher.launch("one-reminder-backup.json") },
                     onImport = { importLauncher.launch(arrayOf("application/json")) },
                     onOpenDeviceSettings = {
-                        try { exactAlarmSettingsLauncher.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) } catch (_: Exception) { }
+                        try { exactAlarmSettingsLauncher.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }
+                        catch (_: Exception) { Toast.makeText(context, "Could not open Android app settings. Please open One Reminder from your phone settings.", Toast.LENGTH_LONG).show() }
                     },
                     backupFeedback = backupFeedback
                 )
@@ -736,7 +737,8 @@ fun OneReminderApp(database: ReminderDatabase) {
         confirmButton = { TextButton(onClick = {
             showExactAlarmEducation = false
             if (Build.VERSION.SDK_INT >= 31) {
-                try { exactAlarmSettingsLauncher.launch(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName))) } catch (_: Exception) { }
+                try { exactAlarmSettingsLauncher.launch(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName))) }
+                catch (_: Exception) { Toast.makeText(context, "Could not open exact-alarm settings. Please check this permission in Android settings.", Toast.LENGTH_LONG).show() }
             }
         }) { Text("Open permission settings") } },
         dismissButton = { TextButton(onClick = { showExactAlarmEducation = false }) { Text("Not now") } }
@@ -807,7 +809,9 @@ fun OneReminderApp(database: ReminderDatabase) {
         try {
             val value = if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) raw else "https://" + raw
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(value)))
-        } catch (_: Exception) { }
+        } catch (_: Exception) {
+            Toast.makeText(context, "No app could open this link. Check the link and try again.", Toast.LENGTH_LONG).show()
+        }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
