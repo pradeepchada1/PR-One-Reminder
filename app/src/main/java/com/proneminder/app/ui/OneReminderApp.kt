@@ -316,10 +316,13 @@ fun OneReminderApp(database: ReminderDatabase) {
                                         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                                         .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
                                         .putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your schedule")
-                                    if (intent.resolveActivity(context.packageManager) != null) {
-                                        try { speechLauncher.launch(intent) }
-                                        catch (_: Exception) { Toast.makeText(context, "Voice input could not start. Check your speech service and microphone access.", Toast.LENGTH_LONG).show() }
-                                    } else Toast.makeText(context, "No speech recognition service is available. Install or enable Google speech services and try again.", Toast.LENGTH_LONG).show()
+                                    try {
+                                        speechLauncher.launch(intent)
+                                    } catch (_: android.content.ActivityNotFoundException) {
+                                        Toast.makeText(context, "No speech recognition app is installed or enabled. Install or enable Google speech services and try again.", Toast.LENGTH_LONG).show()
+                                    } catch (_: Exception) {
+                                        Toast.makeText(context, "Voice input could not start. Check your speech service and microphone access.", Toast.LENGTH_LONG).show()
+                                    }
                                 },
                                 modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)
                             ) { Icon(Icons.Default.Mic, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)); Text("Speak") }
