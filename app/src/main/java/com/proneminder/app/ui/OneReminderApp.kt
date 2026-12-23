@@ -1407,7 +1407,15 @@ fun OneReminderApp(database: ReminderDatabase) {
                     Text("Vibrate when ringing")
                 }
                 Text("Alarm volume " + (alarmVolume * 100).toInt() + "%", color = Ink)
-                Slider(value = alarmVolume, onValueChange = { alarmVolume = it }, valueRange = 0.1f..1f)
+                Slider(
+                    value = alarmVolume,
+                    onValueChange = { alarmVolume = it },
+                    valueRange = 0.1f..1f,
+                    modifier = Modifier.semantics {
+                        contentDescription = "Alarm volume"
+                        stateDescription = "${(alarmVolume * 100).toInt()} percent"
+                    }
+                )
             }
                 }
             }
