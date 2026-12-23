@@ -154,7 +154,7 @@ class ReminderReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val builder = NotificationCompat.Builder(context, NotificationHelper.CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_one_reminder)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(if (isAlarm) "Alarm is ringing" else "It's time. Never miss what matters.")
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -164,12 +164,12 @@ class ReminderReceiver : BroadcastReceiver() {
             .setFullScreenIntent(if (isAlarm) open else null, isAlarm)
 
         if (isAlarm) {
-            builder.addAction(R.drawable.ic_one_reminder, "Snooze 10 min",
+            builder.addAction(R.drawable.ic_notification, "Snooze 10 min",
                 actionPendingIntent(context, id, reminder.scheduledAt, ACTION_SNOOZE, 1))
-            builder.addAction(R.drawable.ic_one_reminder, "Dismiss",
+            builder.addAction(R.drawable.ic_notification, "Dismiss",
                 actionPendingIntent(context, id, reminder.scheduledAt, ACTION_DISMISS, 2))
         } else {
-            builder.addAction(R.drawable.ic_one_reminder, "Complete",
+            builder.addAction(R.drawable.ic_notification, "Complete",
                 actionPendingIntent(context, id, reminder.scheduledAt, ACTION_COMPLETE, 3))
         }
         try { NotificationManagerCompat.from(context).notify(id.toInt(), builder.build()) } catch (_: SecurityException) { }
