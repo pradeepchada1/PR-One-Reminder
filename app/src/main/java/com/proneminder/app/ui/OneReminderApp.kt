@@ -1596,16 +1596,16 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
                 Text(abbreviation, color = Muted, fontSize = 12.sp, modifier = Modifier.semantics { contentDescription = dayName })
             }
         }
-        LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.fillMaxWidth().height(260.dp), userScrollEnabled = false) {
+        LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.fillMaxWidth().height(300.dp), userScrollEnabled = false) {
             items(cells) { day ->
-                if (day == 0) Spacer(Modifier.size(42.dp)) else {
+                if (day == 0) Spacer(Modifier.size(48.dp)) else {
                     val dayItemsCount = reminders.count { r ->
                         val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }
                         d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == day
                     }
                     val isToday = monthOffset == 0 && day == Calendar.getInstance().get(Calendar.DAY_OF_MONTH)
                     Box(
-                        Modifier.padding(2.dp).size(42.dp)
+                        Modifier.padding(2.dp).size(48.dp)
                             .background(if (day == selectedDay) Blue else Color.Transparent, RoundedCornerShape(13.dp))
                             .semantics {
                                 contentDescription = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Calendar.getInstance().apply { set(year, monthIndex, day) }.time)
@@ -1645,7 +1645,7 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("SELECTED DAY", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
+                    Text("SELECTED DAY", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp, modifier = Modifier.semantics { heading() })
                     Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Calendar.getInstance().apply { set(year, monthIndex, selectedDay) }.time), color = Ink, fontWeight = FontWeight.Bold)
                     val selectedCount = reminders.count { r ->
                         val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }
