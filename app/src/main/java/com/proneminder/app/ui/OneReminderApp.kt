@@ -44,6 +44,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1432,8 +1438,8 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(month.time), modifier = Modifier.weight(1f), color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    IconButton(onClick = { monthOffset-- }) { Text("‹", color = Blue, fontSize = 25.sp) }
-                    IconButton(onClick = { monthOffset++ }) { Text("›", color = Blue, fontSize = 25.sp) }
+                    IconButton(onClick = { monthOffset-- }) { Icon(Icons.Default.CalendarMonth, contentDescription = "Previous month", tint = Blue, modifier = Modifier.size(20.dp)) }
+                    IconButton(onClick = { monthOffset++ }) { Icon(Icons.Default.CalendarMonth, contentDescription = "Next month", tint = Blue, modifier = Modifier.size(20.dp)) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DashboardMetricLight("SCHEDULES", monthItems.toString(), Modifier.weight(1f))
@@ -1454,9 +1460,15 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
                     }
                     val isToday = monthOffset == 0 && day == Calendar.getInstance().get(Calendar.DAY_OF_MONTH)
                     Box(
-                        Modifier.padding(2.dp).size(38.dp)
+                        Modifier.padding(2.dp).size(42.dp)
                             .background(if (day == selectedDay) Blue else Color.Transparent, RoundedCornerShape(13.dp))
-                            .clickable { selectedDay = day },
+                            .semantics {
+                                contentDescription = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Calendar.getInstance().apply { set(year, monthIndex, day) }.time)
+                                stateDescription = if (dayItemsCount == 0) "No schedules" else "$dayItemsCount schedules"
+                                selected = day == selectedDay
+                                role = Role.Button
+                            }
+                            .clickable(role = Role.Button) { selectedDay = day },
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
