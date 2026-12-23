@@ -597,7 +597,16 @@ fun OneReminderApp(database: ReminderDatabase) {
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("Search by title, category or notes") },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp)
+                    shape = RoundedCornerShape(16.dp),
+                    trailingIcon = {
+                        if (searchText.isNotBlank()) {
+                            TextButton(onClick = { searchText = "" }) {
+                                Text("Clear", color = Blue, fontWeight = FontWeight.SemiBold)
+                            }
+                        } else {
+                            Icon(Icons.Default.Search, contentDescription = "Search", tint = Muted)
+                        }
+                    }
                 )
                 val matches = reminders.filter { item ->
                     searchText.isBlank() ||
@@ -605,9 +614,32 @@ fun OneReminderApp(database: ReminderDatabase) {
                         item.category.contains(searchText, ignoreCase = true) ||
                         item.notes.contains(searchText, ignoreCase = true)
                 }.sortedBy { it.scheduledAt }
-                Spacer(Modifier.height(12.dp))
-                if (matches.isEmpty()) Text("No matching schedules found.", color = Muted)
-                else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (searchText.isBlank()) "All schedules" else "Search results", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${matches.size} found", color = Muted, fontSize = 11.sp)
+                }
+                Spacer(Modifier.height(10.dp))
+                if (matches.isEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(18.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.Search, contentDescription = null, tint = Blue, modifier = Modifier.size(30.dp))
+                            Text("No matches yet", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text("Try another keyword, or search by a title, category or note.", color = Muted, fontSize = 12.sp)
+                            if (searchText.isNotBlank()) {
+                                TextButton(onClick = { searchText = "" }) { Text("Clear search", color = Blue) }
+                            }
+                        }
+                    }
+                } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(matches, key = { it.id }) { item ->
                         ReminderRow(item,
                             onComplete = { scope.launch { completeReminderOccurrence(context, database, item) } },
