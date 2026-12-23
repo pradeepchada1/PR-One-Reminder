@@ -23,7 +23,6 @@ object QuickAddParser {
         val raw = input.trim()
         if (raw.isBlank()) return null
         val cal = Calendar.getInstance().apply {
-            add(Calendar.MINUTE, 10)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }
@@ -50,6 +49,10 @@ object QuickAddParser {
             }
             title = title.replace(relativeDuration.value, "", ignoreCase = true)
             relativeTimeApplied = true
+        } else {
+            // Preserve the familiar 10-minute default, but do not add it to
+            // explicit relative phrases such as "in 30 minutes".
+            cal.add(Calendar.MINUTE, 10)
         }
 
         if (!relativeTimeApplied) {
