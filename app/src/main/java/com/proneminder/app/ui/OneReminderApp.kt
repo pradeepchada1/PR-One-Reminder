@@ -1493,18 +1493,43 @@ fun OneReminderApp(database: ReminderDatabase) {
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Create a schedule", color = Ink, fontWeight = FontWeight.Bold) }, text = {
         Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(13.dp)) {
             OutlinedTextField(value = title, onValueChange = { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (entryType == "Trip") "Trip name" else "What do you need to remember?") }, placeholder = { Text("Give it a clear, memorable title") }, singleLine = true, shape = RoundedCornerShape(14.dp))
-            Text("WHAT ARE YOU PLANNING?", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("WHAT ARE YOU PLANNING?", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+            Text("Choose the type that best fits your plan.", color = Muted, fontSize = 11.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Reminder", "Task", "Trip").forEach { option ->
-                    FilterChip(
-                        selected = entryType == option,
-                        onClick = { entryType = option; if (option == "Trip") category = "Travel" },
-                        label = { Text(option, fontSize = 11.sp) },
-                        modifier = Modifier.weight(1f).semantics {
+                    val selected = entryType == option
+                    Surface(
+                        modifier = Modifier.weight(1f).height(72.dp).clickable {
+                            entryType = option
+                            if (option == "Trip") category = "Travel"
+                        }.semantics {
                             contentDescription = "Entry type: $option"
-                            stateDescription = if (entryType == option) "Selected" else "Not selected"
+                            stateDescription = if (selected) "Selected" else "Not selected"
+                            role = Role.RadioButton
+                            selected = selected
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (selected) Blue.copy(alpha = 0.10f) else Color.White,
+                        border = androidx.compose.foundation.BorderStroke(
+                            if (selected) 1.5.dp else 1.dp,
+                            if (selected) Blue else Color(0xFFE3EBF4)
+                        )
+                    ) {
+                        Column(
+                            Modifier.fillMaxSize().padding(horizontal = 5.dp, vertical = 9.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                when (option) { "Reminder" -> "◷"; "Task" -> "✓"; else -> "✈" },
+                                color = if (selected) Blue else Muted,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(option, color = if (selected) Blue else Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
-                    )
+                    }
                 }
             }
             Text("DATE & TIME", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -1527,11 +1552,32 @@ fun OneReminderApp(database: ReminderDatabase) {
                 }
             }
             var repeatExpanded by remember { mutableStateOf(false) }
-            Box {
-                Text("REPEAT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Repeat schedule     •     $repeat", modifier = Modifier.fillMaxWidth()) }
-                DropdownMenu(repeatExpanded, { repeatExpanded = false }) {
-                    listOf("Never","Daily","Weekdays","Weekly","Selected weekdays","Monthly","Yearly","Custom").forEach { DropdownMenuItem(text = { Text(it) }, onClick = { repeat = it; repeatExpanded = false }) }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5EDF6))
+            ) {
+                Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("REPEAT", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                    Text("Choose how often this schedule should repeat.", color = Muted, fontSize = 10.sp)
+                    Box {
+                        OutlinedButton(
+                            onClick = { repeatExpanded = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 13.dp, vertical = 10.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(repeat, modifier = Modifier.weight(1f), color = Ink, textAlign = androidx.compose.ui.text.style.TextAlign.Start, fontSize = 13.sp)
+                                Text("Change  ▾", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        DropdownMenu(repeatExpanded, { repeatExpanded = false }) {
+                            listOf("Never","Daily","Weekdays","Weekly","Selected weekdays","Monthly","Yearly","Custom").forEach { DropdownMenuItem(text = { Text(it) }, onClick = { repeat = it; repeatExpanded = false }) }
+                        }
+                    }
                 }
             }
             if (repeat != "Never") {
@@ -1601,11 +1647,32 @@ fun OneReminderApp(database: ReminderDatabase) {
                 )
             }
             var leadExpanded by remember { mutableStateOf(false) }
-            Box {
-                Text("NOTIFICATION", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            OutlinedButton(onClick = { leadExpanded = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Remind me     •     " + when(lead) { 0 -> "At time"; 5 -> "5 min before"; 10 -> "10 min before"; 30 -> "30 min before"; 60 -> "1 hour before"; 1440 -> "1 day before"; else -> "At time" }) }
-                DropdownMenu(leadExpanded, { leadExpanded = false }) {
-                    listOf(0,5,10,30,60,1440).forEach { n -> DropdownMenuItem(text = { Text(if(n==0) "At scheduled time" else if(n==1440) "1 day before" else if(n==60) "1 hour before" else "$n minutes before") }, onClick = { lead = n; leadExpanded = false }) }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5EDF6))
+            ) {
+                Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("NOTIFICATION", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                    Text("Set when you want to be notified before it starts.", color = Muted, fontSize = 10.sp)
+                    Box {
+                        OutlinedButton(
+                            onClick = { leadExpanded = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 13.dp, vertical = 10.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(when(lead) { 0 -> "At scheduled time"; 5 -> "5 minutes before"; 10 -> "10 minutes before"; 30 -> "30 minutes before"; 60 -> "1 hour before"; 1440 -> "1 day before"; else -> "At scheduled time" }, modifier = Modifier.weight(1f), color = Ink, textAlign = androidx.compose.ui.text.style.TextAlign.Start, fontSize = 13.sp)
+                                Text("Change  ▾", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        DropdownMenu(leadExpanded, { leadExpanded = false }) {
+                            listOf(0,5,10,30,60,1440).forEach { n -> DropdownMenuItem(text = { Text(if(n==0) "At scheduled time" else if(n==1440) "1 day before" else if(n==60) "1 hour before" else "$n minutes before") }, onClick = { lead = n; leadExpanded = false }) }
+                        }
+                    }
                 }
             }
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF6FAFF)), shape = RoundedCornerShape(16.dp)) {
