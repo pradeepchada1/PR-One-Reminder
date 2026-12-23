@@ -231,7 +231,7 @@ fun OneReminderApp(database: ReminderDatabase) {
             }
         }
     }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp).then(if (page == "Home") Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp).then(if (page in setOf("Home", "My Plans", "Settings", "Calendar")) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
             Spacer(Modifier.height(18.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(painter = androidx.compose.ui.res.painterResource(id = com.pronereminder.app.R.drawable.ic_one_reminder), contentDescription = "One Reminder logo", modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
@@ -423,7 +423,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                     if (showPlanHistory) Text("Completed and missed items will appear here.", color = Muted)
                     else if (showPlanTrips) Text("No trips yet. Start here to add your destination, travel details, itinerary, packing list and budget.", color = Muted)
                     else EmptyAgenda { showCreate = true }
-                } else LazyColumn(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                } else LazyColumn(Modifier.heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(planItems, key = { it.id }) { item ->
                         if (showPlanTrips) {
                             TripPlanCard(
@@ -1622,7 +1622,7 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
                 Text(abbreviation, color = Muted, fontSize = 12.sp, modifier = Modifier.semantics { contentDescription = dayName })
             }
         }
-        LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.fillMaxWidth().height(300.dp), userScrollEnabled = false) {
+        LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.fillMaxWidth().height(320.dp), userScrollEnabled = false) {
             items(cells) { day ->
                 if (day == 0) Spacer(Modifier.size(48.dp)) else {
                     val dayItemsCount = reminders.count { r ->
@@ -1684,7 +1684,7 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
         }
         val selected = reminders.filter { r -> val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }; d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == selectedDay }.sortedBy { it.scheduledAt }
         if (selected.isEmpty()) Text("No schedules for this day.", color = Muted, fontSize = 13.sp)
-        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(selected, key = { it.id }) { item -> ReminderRow(item, onComplete = { onComplete(item) }, onDelete = { onDelete(item) }, onEdit = { onEdit(item) }) } }
+        else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { selected.forEach { item -> ReminderRow(item, onComplete = { onComplete(item) }, onDelete = { onDelete(item) }, onEdit = { onEdit(item) }) } }
     }
 }
 
