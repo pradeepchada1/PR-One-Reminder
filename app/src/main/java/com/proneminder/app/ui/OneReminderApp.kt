@@ -41,6 +41,9 @@ import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import android.speech.RecognizerIntent
+import android.speech.RecognitionListener
+import android.speech.SpeechRecognizer
+import android.os.Bundle
 import android.widget.Toast
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -57,6 +60,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.pronereminder.app.alarms.ReminderScheduler
 import com.pronereminder.app.alarms.ReminderRecovery
 import com.pronereminder.app.data.Reminder
@@ -106,6 +111,54 @@ fun OneReminderApp(database: ReminderDatabase) {
     var backupFeedback by remember { mutableStateOf("") }
     var showNotificationEducation by remember { mutableStateOf(false) }
     var showExactAlarmEducation by remember { mutableStateOf(false) }
+    var showSpeechSetup by remember { mutableStateOf(false) }
+    var isListening by remember { mutableStateOf(false) }
+    val speechRecognizer = remember(context) {
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) null
+        else if (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        else SpeechRecognizer.createSpeechRecognizer(context)
+    }
+    DisposableEffect(speechRecognizer) {
+        speechRecognizer?.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) { isListening = true }
+            override fun onBeginningOfSpeech() { isListening = true }
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() { isListening = false }
+            override fun onError(error: Int) {
+                isListening = false
+                val message = when (error) {
+                    SpeechRecognizer.ERROR_AUDIO -> "Microphone audio could not be captured. Check microphone access."
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Allow microphone access for One Reminder and try again."
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech service could not connect. Check your internet and try again."
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech was recognized. Please speak clearly and try again."
+                    else -> "Voice input stopped. Please try again."
+                }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            }
+            override fun onResults(results: Bundle?) {
+                isListening = false
+                val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                if (!spoken.isNullOrBlank()) quickText = spoken
+                else Toast.makeText(context, "No speech was recognized. Please try again.", Toast.LENGTH_SHORT).show()
+            }
+            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
+        onDispose { isListening = false; speechRecognizer?.destroy() }
+    }
+    val microphonePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            }
+            try { speechRecognizer?.startListening(intent); isListening = speechRecognizer != null }
+            catch (_: Exception) { isListening = false; Toast.makeText(context, "Voice input could not start. Check your speech service and microphone access.", Toast.LENGTH_LONG).show() }
+        } else Toast.makeText(context, "Microphone permission is needed for voice input.", Toast.LENGTH_LONG).show()
+    }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             try {
@@ -200,11 +253,6 @@ fun OneReminderApp(database: ReminderDatabase) {
                 backupFeedback = "Restore cancelled. " + (error.localizedMessage ?: "The backup file could not be read.") + " Your existing schedules were not changed."
             }
         }
-    }
-    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!spoken.isNullOrBlank()) quickText = spoken
-        else if (result.resultCode != android.app.Activity.RESULT_CANCELED) Toast.makeText(context, "No speech was recognized. Please try again.", Toast.LENGTH_SHORT).show()
     }
     Scaffold(containerColor = Canvas, bottomBar = {
         NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
@@ -322,20 +370,24 @@ fun OneReminderApp(database: ReminderDatabase) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
                                 onClick = {
-                                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
-                                        .putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your schedule")
-                                    try {
-                                        speechLauncher.launch(intent)
-                                    } catch (_: android.content.ActivityNotFoundException) {
-                                        Toast.makeText(context, "No speech recognition app is installed or enabled. Install or enable Google speech services and try again.", Toast.LENGTH_LONG).show()
-                                    } catch (_: Exception) {
-                                        Toast.makeText(context, "Voice input could not start. Check your speech service and microphone access.", Toast.LENGTH_LONG).show()
+                                    if (!SpeechRecognizer.isRecognitionAvailable(context) || speechRecognizer == null) {
+                                        showSpeechSetup = true
+                                    } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                                        microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    } else {
+                                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                                            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                                            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                                        }
+                                        try { speechRecognizer.startListening(intent); isListening = true }
+                                        catch (_: Exception) { isListening = false; showSpeechSetup = true }
                                     }
                                 },
+                                enabled = !isListening,
                                 modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)
-                            ) { Icon(Icons.Default.Mic, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)); Text("Speak") }
+                            ) { Icon(Icons.Default.Mic, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)); Text(if (isListening) "Listening…" else "Speak") }
                             Button(
                                 onClick = { quickPreview = QuickAddParser.parse(quickText) },
                                 enabled = quickText.isNotBlank(), modifier = Modifier.weight(1f),
@@ -720,6 +772,17 @@ fun OneReminderApp(database: ReminderDatabase) {
         showCreate = false
         newEntryType = "Reminder"
     })
+    if (showSpeechSetup) AlertDialog(
+        onDismissRequest = { showSpeechSetup = false },
+        title = { Text("Set up voice input", color = Ink, fontWeight = FontWeight.Bold) },
+        text = { Text("Android needs a speech-recognition service to turn your voice into text. One Reminder now listens inside the app, but your phone must have an enabled recognition service and microphone access. Install or enable the Google app / speech services, then try Speak again.", color = Muted) },
+        confirmButton = { TextButton(onClick = {
+            showSpeechSetup = false
+            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.googlequicksearchbox"))) }
+            catch (_: Exception) { try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox"))) } catch (_: Exception) { Toast.makeText(context, "Open Play Store and install or enable the Google app for speech recognition.", Toast.LENGTH_LONG).show() } }
+        }) { Text("Install / enable") } },
+        dismissButton = { TextButton(onClick = { showSpeechSetup = false }) { Text("Later") } }
+    )
     if (showNotificationEducation) AlertDialog(
         onDismissRequest = { showNotificationEducation = false },
         title = { Text("Allow reminder notifications", color = Ink, fontWeight = FontWeight.Bold) },
@@ -813,26 +876,43 @@ fun OneReminderApp(database: ReminderDatabase) {
             Toast.makeText(context, "No app could open this link. Check the link and try again.", Toast.LENGTH_LONG).show()
         }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Plan your trip", color = Ink, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Card(colors = CardDefaults.cardColors(containerColor = Blue.copy(alpha = .08f)), shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.96f).padding(horizontal = 8.dp, vertical = 10.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = Canvas
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("TRIP PLANNER", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        Text("Plan your journey", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("All your travel details in one place", color = Muted, fontSize = 11.sp)
+                    }
+                    TextButton(onClick = onDismiss) { Text("Close") }
+                }
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp), elevation = CardDefaults.cardElevation(1.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("YOUR JOURNEY", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(reminder.title, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text(if (destination.isBlank()) "Add a destination to get your trip organised." else "Your trip to " + destination, color = Muted, fontSize = 12.sp)
                     }
                 }
-                Text("1  ·  Destination & travellers", color = Ink, fontWeight = FontWeight.Bold)
+                Text("1  ·  Destination & travellers", color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 OutlinedTextField(origin, { origin = it }, label = { Text("Starting from") }, placeholder = { Text("City, station or airport") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(destination, { destination = it }, label = { Text("Going to") }, placeholder = { Text("City, place or destination") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(companions, { companions = it }, label = { Text("Who is travelling? (optional)") }, placeholder = { Text("Names separated by commas") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (origin.isNotBlank() && destination.isNotBlank()) {
                     OutlinedButton(onClick = { openExternal("https://www.google.com/maps/dir/?api=1&origin=" + Uri.encode(origin) + "&destination=" + Uri.encode(destination)) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Open route from $origin to $destination in Maps" }) { Text("Open route in Maps") }
                 }
-                Text("2  ·  Travel dates", color = Ink, fontWeight = FontWeight.Bold)
+                Text("2  ·  Travel dates", color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 OutlinedButton(onClick = {
                     val cal = Calendar.getInstance().apply { timeInMillis = departureAt }
                     DatePickerDialog(context, { _, y, m, d -> cal.set(y, m, d); departureAt = cal.timeInMillis }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
@@ -842,7 +922,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                     TimePickerDialog(context, { _, h, min -> cal.set(Calendar.HOUR_OF_DAY, h); cal.set(Calendar.MINUTE, min); departureAt = cal.timeInMillis }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), false).show()
                 }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Choose departure time" }) { Text("Departure time: " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(departureAt))) }
                 Divider()
-                Text("3  ·  Transport & tickets", color = Ink, fontWeight = FontWeight.Bold)
+                Text("3  ·  Transport & tickets", color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 var transportExpanded by remember { mutableStateOf(false) }
                 Box {
                     OutlinedButton(onClick = { transportExpanded = true }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Choose transport type, currently $transport" }) { Text("Transport: " + transport, modifier = Modifier.fillMaxWidth()) }
@@ -855,13 +935,13 @@ fun OneReminderApp(database: ReminderDatabase) {
                 OutlinedTextField(ticketLink, { ticketLink = it }, label = { Text("Ticket or booking URL (optional)") }, placeholder = { Text("https://…") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (ticketLink.isNotBlank()) OutlinedButton(onClick = { openExternal(ticketLink) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Open saved ticket or booking link" }) { Text("Open ticket / booking") }
                 Divider()
-                Text("4  ·  Stay details", color = Ink, fontWeight = FontWeight.Bold)
+                Text("4  ·  Stay details", color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 OutlinedTextField(stayName, { stayName = it }, label = { Text("Hotel / accommodation") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(stayAddress, { stayAddress = it }, label = { Text("Address / check-in notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                 OutlinedTextField(stayConfirmation, { stayConfirmation = it }, label = { Text("Stay confirmation reference") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (stayAddress.isNotBlank()) OutlinedButton(onClick = { openExternal("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(stayAddress)) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Find accommodation at $stayAddress in Maps" }) { Text("Find accommodation in Maps") }
                 Divider()
-                Text("5  ·  Day-by-day itinerary", color = Ink, fontWeight = FontWeight.Bold)
+                Text("5  ·  Day-by-day itinerary", color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 if (days.isEmpty()) Text("Add your first day and list the places or activities.", color = Muted, fontSize = 12.sp)
                 days.forEachIndexed { index, day ->
                     Card(colors = CardDefaults.cardColors(containerColor = Canvas), shape = RoundedCornerShape(14.dp)) {
@@ -905,7 +985,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                     TextButton(onClick = { if (newItem.isNotBlank()) { checklist.add(newItem.trim() to false); newItem = "" } }) { Text("Add") }
                 }
                 Divider()
-                Text("7  ·  Trip budget & expenses", color = Ink, fontWeight = FontWeight.Bold)
+                Text("7  ·  Trip budget & expenses", color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(budgetCurrency, { budgetCurrency = it.take(5).uppercase(Locale.ROOT) }, modifier = Modifier.width(92.dp), label = { Text("Currency") }, singleLine = true)
                     OutlinedTextField(budgetText, { budgetText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(14) }, modifier = Modifier.weight(1f), label = { Text("Total budget") }, singleLine = true)
@@ -934,7 +1014,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                     }
                 }, modifier = Modifier.fillMaxWidth()) { Text("+ Add expense") }
                 Divider()
-                Text("8  ·  Return reminder", color = Ink, fontWeight = FontWeight.Bold)
+                Text("8  ·  Return reminder", color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         returnEnabled,
@@ -958,8 +1038,14 @@ fun OneReminderApp(database: ReminderDatabase) {
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = {
+                }
+                Row(
+                    Modifier.fillMaxWidth().background(Color.White).padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("Cancel") }
+                    Button(
+                        onClick = {
                 val checklistArray = JSONArray()
                 checklist.forEach { (label, done) -> checklistArray.put(JSONObject().put("label", label).put("done", done)) }
                 val daysArray = JSONArray()
@@ -986,10 +1072,15 @@ fun OneReminderApp(database: ReminderDatabase) {
                     .put("returnAt", if (returnEnabled) returnAt else 0L)
                     .toString()
                 onSave(reminder.copy(scheduledAt = departureAt, snoozedUntil = null, notes = notes), if (returnEnabled) returnAt else null)
-            }) { Text("Save trip") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
+                        },
+                        enabled = destination.isNotBlank(),
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
+                    ) { Text("Save trip") }
+                }
+            }
+        }
+    }
 }
 
 @Composable private fun EditReminderDialog(reminder: Reminder, onDismiss: () -> Unit, onSave: (Reminder) -> Unit) {
