@@ -818,7 +818,14 @@ fun OneReminderApp(database: ReminderDatabase) {
                 }, modifier = Modifier.fillMaxWidth()) { Text("＋ Add essential packing items") }
                 checklist.forEachIndexed { index, entry ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = entry.second, onCheckedChange = { checked -> checklist[index] = entry.first to checked })
+                        Checkbox(
+                            checked = entry.second,
+                            onCheckedChange = { checked -> checklist[index] = entry.first to checked },
+                            modifier = Modifier.semantics {
+                                contentDescription = entry.first
+                                stateDescription = if (entry.second) "Packed" else "Not packed"
+                            }
+                        )
                         Text(entry.first, modifier = Modifier.weight(1f), color = if (entry.second) Muted else Ink)
                         TextButton(onClick = { checklist.removeAt(index) }) { Text("Remove") }
                     }
@@ -859,7 +866,14 @@ fun OneReminderApp(database: ReminderDatabase) {
                 Divider()
                 Text("8  ·  Return reminder", color = Ink, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(returnEnabled, { returnEnabled = it })
+                    Checkbox(
+                        returnEnabled,
+                        { returnEnabled = it },
+                        modifier = Modifier.semantics {
+                            contentDescription = "Remind me when it's time to return"
+                            stateDescription = if (returnEnabled) "Enabled" else "Disabled"
+                        }
+                    )
                     Text("Remind me when it's time to return")
                 }
                 if (returnEnabled) {
@@ -985,7 +999,14 @@ fun OneReminderApp(database: ReminderDatabase) {
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = repeatUntilEnabled, onCheckedChange = { repeatUntilEnabled = it })
+                        Checkbox(
+                            checked = repeatUntilEnabled,
+                            onCheckedChange = { repeatUntilEnabled = it },
+                            modifier = Modifier.semantics {
+                                contentDescription = "Set recurrence end date"
+                                stateDescription = if (repeatUntilEnabled) "Enabled" else "Disabled"
+                            }
+                        )
                         Text("Set recurrence end date", color = Ink, fontSize = 12.sp)
                     }
                     if (repeatUntilEnabled) {
@@ -1012,7 +1033,14 @@ fun OneReminderApp(database: ReminderDatabase) {
                     }
                     if (alarmSoundUri.isNotBlank()) Text("A custom sound is selected", color = Muted, fontSize = 11.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = alarmVibration, onCheckedChange = { alarmVibration = it })
+                        Checkbox(
+                            checked = alarmVibration,
+                            onCheckedChange = { alarmVibration = it },
+                            modifier = Modifier.semantics {
+                                contentDescription = "Vibrate when ringing"
+                                stateDescription = if (alarmVibration) "Enabled" else "Disabled"
+                            }
+                        )
                         Text("Vibrate when ringing", color = Ink)
                     }
                     Text("Alarm volume · ${(alarmVolume * 100).toInt()}%", color = Ink, fontWeight = FontWeight.Medium)
