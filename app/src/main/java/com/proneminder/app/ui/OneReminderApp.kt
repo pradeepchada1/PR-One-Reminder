@@ -1506,7 +1506,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                             contentDescription = "Entry type: $option"
                             stateDescription = if (selected) "Selected" else "Not selected"
                             role = Role.RadioButton
-                            selected = selected
+                            this.selected = selected
                         },
                         shape = RoundedCornerShape(16.dp),
                         color = if (selected) Blue.copy(alpha = 0.10f) else Color.White,
