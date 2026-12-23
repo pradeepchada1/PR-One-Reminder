@@ -308,6 +308,9 @@ fun OneReminderApp(database: ReminderDatabase) {
             Spacer(Modifier.height(22.dp))
             if (page == "Home") {
                 val today = reminders.filter { sameDay(it.scheduledAt) && it.status == "Pending" }.sortedBy { it.scheduledAt }
+                val todayCompleted = reminders.count { sameDay(it.scheduledAt) && it.status == "Completed" }
+                val todayTotal = today.size + todayCompleted
+                val todayProgress = if (todayTotal == 0) 0f else todayCompleted.toFloat() / todayTotal.toFloat()
                 val upcoming = reminders.filter { it.status == "Pending" && it.scheduledAt > System.currentTimeMillis() && !sameDay(it.scheduledAt) }.sortedBy { it.scheduledAt }.take(3)
                 val overdue = reminders.count { it.status == "Overdue" }
                 Text(greeting(), color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
@@ -355,6 +358,21 @@ fun OneReminderApp(database: ReminderDatabase) {
                             DashboardMetric("TODAY", today.size.toString(), Modifier.weight(1f))
                             DashboardMetric("UPCOMING", upcoming.size.toString(), Modifier.weight(1f))
                             DashboardMetric("OVERDUE", overdue.toString(), Modifier.weight(1f))
+                        }
+                        if (todayTotal > 0) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Today's progress", color = Color.White.copy(alpha = .88f), fontSize = 11.sp)
+                                    Spacer(Modifier.weight(1f))
+                                    Text("$todayCompleted of $todayTotal completed", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                LinearProgressIndicator(
+                                    progress = todayProgress,
+                                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(8.dp)),
+                                    color = Color.White,
+                                    trackColor = Color.White.copy(alpha = .22f)
+                                )
+                            }
                         }
                     }
                 }
