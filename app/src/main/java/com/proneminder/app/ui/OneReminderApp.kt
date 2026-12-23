@@ -2011,13 +2011,42 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
                         d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == selectedDay
                     }
                     Text("$selectedCount ${if (selectedCount == 1) "schedule" else "schedules"}", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    val selectedPending = reminders.count { r ->
+                        val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }
+                        d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == selectedDay && r.status == "Pending"
+                    }
+                    val selectedCompleted = reminders.count { r ->
+                        val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }
+                        d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == selectedDay && r.status == "Completed"
+                    }
+                    Text("$selectedPending pending • $selectedCompleted completed", color = Muted, fontSize = 10.sp)
                 }
                 TextButton(onClick = onAdd) { Icon(Icons.Default.Add, null); Text("Add") }
             }
         }
         val selected = reminders.filter { r -> val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }; d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == selectedDay }.sortedBy { it.scheduledAt }
-        if (selected.isEmpty()) Text("No schedules for this day.", color = Muted, fontSize = 13.sp)
-        else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { selected.forEach { item -> ReminderRow(item, onComplete = { onComplete(item) }, onDelete = { onDelete(item) }, onEdit = { onEdit(item) }) } }
+        if (selected.isEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = Blue, modifier = Modifier.size(28.dp))
+                    Text("A clear day ahead", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("There are no schedules on this date. Add a reminder or plan whenever you're ready.", color = Muted, fontSize = 12.sp)
+                    TextButton(onClick = onAdd) { Icon(Icons.Default.Add, null); Text("Add schedule") }
+                }
+            }
+        } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            selected.forEach { item ->
+                ReminderRow(item, onComplete = { onComplete(item) }, onDelete = { onDelete(item) }, onEdit = { onEdit(item) })
+            }
+        }
     }
 }
 
