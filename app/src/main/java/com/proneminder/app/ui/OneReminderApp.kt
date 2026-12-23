@@ -5,6 +5,8 @@ import android.app.AlarmManager
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -39,6 +41,7 @@ import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import android.speech.RecognizerIntent
+import android.widget.Toast
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,6 +95,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     LaunchedEffect(Unit) { ReminderRecovery.restore(context) }
     var page by remember { mutableStateOf("Home") }
     var showCreate by remember { mutableStateOf(false) }
+    var newEntryType by remember { mutableStateOf("Reminder") }
     var quickText by remember { mutableStateOf("") }
     var quickPreview by remember { mutableStateOf<Reminder?>(null) }
     var editingReminder by remember { mutableStateOf<Reminder?>(null) }
@@ -200,6 +204,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!spoken.isNullOrBlank()) quickText = spoken
+        else if (result.resultCode != android.app.Activity.RESULT_CANCELED) Toast.makeText(context, "No speech was recognized. Please try again.", Toast.LENGTH_SHORT).show()
     }
     Scaffold(containerColor = Canvas, bottomBar = {
         NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
@@ -226,9 +231,11 @@ fun OneReminderApp(database: ReminderDatabase) {
             }
         }
     }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp).then(if (page == "Home") Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
             Spacer(Modifier.height(18.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(painter = androidx.compose.ui.res.painterResource(id = com.pronereminder.app.R.drawable.ic_one_reminder), contentDescription = "One Reminder logo", modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text("One Reminder", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                     Text("Never miss what matters.", color = Muted, fontSize = 12.sp)
@@ -304,7 +311,16 @@ fun OneReminderApp(database: ReminderDatabase) {
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
-                                onClick = { val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your schedule"); try { speechLauncher.launch(intent) } catch (_: Exception) { } },
+                                onClick = {
+                                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                                        .putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your schedule")
+                                    if (intent.resolveActivity(context.packageManager) != null) {
+                                        try { speechLauncher.launch(intent) }
+                                        catch (_: Exception) { Toast.makeText(context, "Voice input could not start. Check your speech service and microphone access.", Toast.LENGTH_LONG).show() }
+                                    } else Toast.makeText(context, "No speech recognition service is available. Install or enable Google speech services and try again.", Toast.LENGTH_LONG).show()
+                                },
                                 modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)
                             ) { Icon(Icons.Default.Mic, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)); Text("Speak") }
                             Button(
@@ -324,6 +340,8 @@ fun OneReminderApp(database: ReminderDatabase) {
                     DashboardAction("My Plans", "✓", Modifier.weight(1f)) { page = "My Plans" }
                     DashboardAction("Alarms", "◷", Modifier.weight(1f)) { page = "Alarms" }
                 }
+                Spacer(Modifier.height(14.dp))
+                OutlinedButton(onClick = { page = "My Plans"; showPlanTrips = true; showPlanHistory = false }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("✈  Open Trip Planner", fontWeight = FontWeight.SemiBold) }
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -395,9 +413,12 @@ fun OneReminderApp(database: ReminderDatabase) {
                     else -> reminders.filter { it.entryType == "Task" && it.status == "Pending" }.sortedBy { it.scheduledAt }
                 }
                 Spacer(Modifier.height(8.dp))
+                if (showPlanTrips) {
+                    Button(onClick = { newEntryType = "Trip"; showCreate = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("＋  Plan a new trip") }
+                }
                 if (planItems.isEmpty()) {
                     if (showPlanHistory) Text("Completed and missed items will appear here.", color = Muted)
-                    else if (showPlanTrips) Text("Your planned journeys will appear here. Add a trip with its destination, itinerary and packing checklist.", color = Muted)
+                    else if (showPlanTrips) Text("No trips yet. Start here to add your destination, travel details, itinerary, packing list and budget.", color = Muted)
                     else EmptyAgenda { showCreate = true }
                 } else LazyColumn(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(planItems, key = { it.id }) { item ->
@@ -677,12 +698,13 @@ fun OneReminderApp(database: ReminderDatabase) {
         }
         editingReminder = null
     })
-    if (showCreate) CreateReminderDialog(onDismiss = { showCreate = false }, onSave = { reminder ->
+    if (showCreate) CreateReminderDialog(initialEntryType = newEntryType, onDismiss = { showCreate = false; newEntryType = "Reminder" }, onSave = { reminder ->
         scope.launch {
             val id = database.reminderDao().insert(reminder)
             ReminderScheduler.schedule(context, reminder.copy(id = id))
         }
         showCreate = false
+        newEntryType = "Reminder"
     })
     if (showNotificationEducation) AlertDialog(
         onDismissRequest = { showNotificationEducation = false },
@@ -1323,10 +1345,10 @@ fun OneReminderApp(database: ReminderDatabase) {
         }
     }
 }
-@Composable private fun CreateReminderDialog(onDismiss: () -> Unit, onSave: (Reminder) -> Unit) {
+@Composable private fun CreateReminderDialog(initialEntryType: String = "Reminder", onDismiss: () -> Unit, onSave: (Reminder) -> Unit) {
     val context = LocalContext.current
     var title by remember { mutableStateOf("") }
-    var entryType by remember { mutableStateOf("Reminder") }
+    var entryType by remember { mutableStateOf(initialEntryType) }
     var category by remember { mutableStateOf("Personal") }
     var alarm by remember { mutableStateOf(false) }
     var alarmSoundUri by remember { mutableStateOf("") }
