@@ -18,6 +18,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -91,7 +94,7 @@ class RingingActivity : ComponentActivity() {
                     Text("Snooze for", color = Color(0xFF7890A6))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(5,10,15).forEach { n ->
-                            FilterChip(selected = snooze == n, onClick = { snooze = n }, enabled = !working, label = { Text("$n min") })
+                            FilterChip(selected = snooze == n, onClick = { snooze = n }, enabled = !working, modifier = Modifier.semantics { contentDescription = "Snooze for $n minutes"; selected = snooze == n }, label = { Text("$n min") })
                         }
                     }
                     Spacer(Modifier.height(24.dp))
