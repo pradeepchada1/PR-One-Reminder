@@ -1044,7 +1044,15 @@ fun OneReminderApp(database: ReminderDatabase) {
                         Text("Vibrate when ringing", color = Ink)
                     }
                     Text("Alarm volume · ${(alarmVolume * 100).toInt()}%", color = Ink, fontWeight = FontWeight.Medium)
-                    Slider(value = alarmVolume, onValueChange = { alarmVolume = it }, valueRange = 0.1f..1f)
+                    Slider(
+                        value = alarmVolume,
+                        onValueChange = { alarmVolume = it },
+                        valueRange = 0.1f..1f,
+                        modifier = Modifier.semantics {
+                            contentDescription = "Alarm volume"
+                            stateDescription = "${(alarmVolume * 100).toInt()} percent"
+                        }
+                    )
                 }
                 OutlinedTextField(notes, { notes = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Notes") }, minLines = 2)
             }
@@ -1371,7 +1379,14 @@ fun OneReminderApp(database: ReminderDatabase) {
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(repeatUntilEnabled, { repeatUntilEnabled = it })
+                    Checkbox(
+                        checked = repeatUntilEnabled,
+                        onCheckedChange = { repeatUntilEnabled = it },
+                        modifier = Modifier.semantics {
+                            contentDescription = "Set recurrence end date"
+                            stateDescription = if (repeatUntilEnabled) "Enabled" else "Disabled"
+                        }
+                    )
                     Text("Set recurrence end date")
                 }
                 if (repeatUntilEnabled) {
@@ -1397,13 +1412,33 @@ fun OneReminderApp(database: ReminderDatabase) {
             }
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF6FAFF)), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(alarm, { alarm = it }); Column { Text("Ringing alarm", color = Ink, fontWeight = FontWeight.SemiBold); Text("Use a full alarm instead of a quiet reminder", color = Muted, fontSize = 10.sp) } }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = alarm,
+                            onCheckedChange = { alarm = it },
+                            modifier = Modifier.semantics {
+                                contentDescription = "Use a ringing alarm"
+                                stateDescription = if (alarm) "Enabled" else "Disabled"
+                            }
+                        )
+                        Column {
+                            Text("Ringing alarm", color = Ink, fontWeight = FontWeight.SemiBold)
+                            Text("Use a full alarm instead of a quiet reminder", color = Muted, fontSize = 10.sp)
+                        }
+                    }
             if (alarm) {
                 OutlinedButton(onClick = { soundPicker.launch(arrayOf("audio/*")) }) {
                     Text(if (alarmSoundUri.isBlank()) "Choose alarm sound" else "Custom sound selected")
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(alarmVibration, { alarmVibration = it })
+                    Checkbox(
+                        checked = alarmVibration,
+                        onCheckedChange = { alarmVibration = it },
+                        modifier = Modifier.semantics {
+                            contentDescription = "Vibrate when ringing"
+                            stateDescription = if (alarmVibration) "Enabled" else "Disabled"
+                        }
+                    )
                     Text("Vibrate when ringing")
                 }
                 Text("Alarm volume " + (alarmVolume * 100).toInt() + "%", color = Ink)
