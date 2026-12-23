@@ -1532,6 +1532,14 @@ fun OneReminderApp(database: ReminderDatabase) {
     val time = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(displayAt))
     val date = SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(displayAt))
     val isDone = reminder.status == "Completed"
+    val statusLabel = if (activeSnooze != null) "Snoozed" else reminder.status
+    val statusColor = when {
+        activeSnooze != null -> Blue
+        reminder.status == "Completed" -> Color(0xFF23845B)
+        reminder.status == "Overdue" -> Color(0xFFC45A43)
+        reminder.status == "Paused" -> Color(0xFF9A741F)
+        else -> Blue
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -1539,12 +1547,12 @@ fun OneReminderApp(database: ReminderDatabase) {
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(5.dp).height(100.dp).background(if (isDone) Color(0xFF35A879) else Blue))
-            Column(Modifier.weight(1f).padding(start = 13.dp, top = 13.dp, bottom = 13.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Box(Modifier.width(5.dp).height(100.dp).background(statusColor))
+            Column(Modifier.weight(1f).padding(start = 13.dp, top = 13.dp, bottom = 13.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(reminder.title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(color = Blue.copy(alpha = .08f), shape = RoundedCornerShape(8.dp)) {
-                        Text(time, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Surface(color = Blue.copy(alpha = .09f), shape = RoundedCornerShape(9.dp)) {
+                        Text(time, Modifier.padding(horizontal = 9.dp, vertical = 5.dp), color = Blue, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                     Text(date, color = Muted, fontSize = 11.sp)
                 }
@@ -1552,12 +1560,10 @@ fun OneReminderApp(database: ReminderDatabase) {
                     Surface(color = Canvas, shape = RoundedCornerShape(7.dp)) {
                         Text(if (reminder.isAlarm) "ALARM" else reminder.entryType.uppercase(), Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
-                    Text(
-                        reminder.category + " • " + if (activeSnooze != null) "Snoozed" else reminder.status,
-                        color = if (activeSnooze != null) Blue else Muted,
-                        fontSize = 10.sp,
-                        maxLines = 1
-                    )
+                    Surface(color = statusColor.copy(alpha = .09f), shape = RoundedCornerShape(7.dp)) {
+                        Text(statusLabel, Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = statusColor, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text(reminder.category, color = Muted, fontSize = 10.sp, maxLines = 1)
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(end = 8.dp)) {
