@@ -312,6 +312,33 @@ fun OneReminderApp(database: ReminderDatabase) {
                 val overdue = reminders.count { it.status == "Overdue" }
                 Text(greeting(), color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Text(SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date()), color = Muted, fontSize = 13.sp)
+                if (!notificationsAllowed || !exactAlarmsAllowed) {
+                    Spacer(Modifier.height(10.dp))
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF7E8)),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Default.Notifications, contentDescription = null, tint = Color(0xFF9A641A))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Finish alert setup", color = Color(0xFF805016), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(
+                                    if (!notificationsAllowed && !exactAlarmsAllowed) "Allow notifications and exact alarms for reliable reminders."
+                                    else if (!notificationsAllowed) "Allow notifications so your reminders can reach you."
+                                    else "Enable exact alarms so scheduled alerts are not delayed.",
+                                    color = Color(0xFF8D6A3C), fontSize = 10.sp
+                                )
+                            }
+                            TextButton(onClick = { page = "Settings" }) {
+                                Text("Fix", color = Color(0xFF805016), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(16.dp))
                 Card(colors = CardDefaults.cardColors(containerColor = Blue), shape = RoundedCornerShape(26.dp)) {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -367,6 +394,25 @@ fun OneReminderApp(database: ReminderDatabase) {
                             placeholder = { Text("e.g. Tomorrow 9 AM, visit the bank", fontSize = 12.sp) },
                             singleLine = true, shape = RoundedCornerShape(15.dp)
                         )
+                        if (quickText.isBlank()) {
+                            Text("Try a quick example", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                listOf("Tomorrow 9 AM, call home", "In 30 minutes, take a break", "Today 6 PM, pay the bill").forEach { example ->
+                                    AssistChip(
+                                        onClick = { quickText = example },
+                                        label = { Text(example.substringAfter(", "), maxLines = 1, fontSize = 10.sp) },
+                                        shape = RoundedCornerShape(11.dp),
+                                        colors = AssistChipDefaults.assistChipColors(
+                                            containerColor = Blue.copy(alpha = .07f),
+                                            labelColor = Blue
+                                        )
+                                    )
+                                }
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
                                 onClick = {
