@@ -789,7 +789,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                 OutlinedTextField(destination, { destination = it }, label = { Text("Going to") }, placeholder = { Text("City, place or destination") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(companions, { companions = it }, label = { Text("Who is travelling? (optional)") }, placeholder = { Text("Names separated by commas") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (origin.isNotBlank() && destination.isNotBlank()) {
-                    OutlinedButton(onClick = { openExternal("https://www.google.com/maps/dir/?api=1&origin=" + Uri.encode(origin) + "&destination=" + Uri.encode(destination)) }, modifier = Modifier.fillMaxWidth()) { Text("Open route in Maps") }
+                    OutlinedButton(onClick = { openExternal("https://www.google.com/maps/dir/?api=1&origin=" + Uri.encode(origin) + "&destination=" + Uri.encode(destination)) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Open route from $origin to $destination in Maps" }) { Text("Open route in Maps") }
                 }
                 Text("2  ·  Travel dates", color = Ink, fontWeight = FontWeight.Bold)
                 OutlinedButton(onClick = {
@@ -804,7 +804,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                 Text("3  ·  Transport & tickets", color = Ink, fontWeight = FontWeight.Bold)
                 var transportExpanded by remember { mutableStateOf(false) }
                 Box {
-                    OutlinedButton(onClick = { transportExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Transport: " + transport, modifier = Modifier.fillMaxWidth()) }
+                    OutlinedButton(onClick = { transportExpanded = true }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Choose transport type, currently $transport" }) { Text("Transport: " + transport, modifier = Modifier.fillMaxWidth()) }
                     DropdownMenu(expanded = transportExpanded, onDismissRequest = { transportExpanded = false }) {
                         listOf("Train", "Flight", "Bus", "Car", "Ferry", "Other").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { transport = option; transportExpanded = false }) }
                     }
@@ -812,13 +812,13 @@ fun OneReminderApp(database: ReminderDatabase) {
                 OutlinedTextField(carrier, { carrier = it }, label = { Text("Operator / train / flight / vehicle") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(bookingReference, { bookingReference = it }, label = { Text("PNR / booking reference") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(ticketLink, { ticketLink = it }, label = { Text("Ticket or booking URL (optional)") }, placeholder = { Text("https://…") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                if (ticketLink.isNotBlank()) OutlinedButton(onClick = { openExternal(ticketLink) }, modifier = Modifier.fillMaxWidth()) { Text("Open ticket / booking") }
+                if (ticketLink.isNotBlank()) OutlinedButton(onClick = { openExternal(ticketLink) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Open saved ticket or booking link" }) { Text("Open ticket / booking") }
                 Divider()
                 Text("4  ·  Stay details", color = Ink, fontWeight = FontWeight.Bold)
                 OutlinedTextField(stayName, { stayName = it }, label = { Text("Hotel / accommodation") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(stayAddress, { stayAddress = it }, label = { Text("Address / check-in notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                 OutlinedTextField(stayConfirmation, { stayConfirmation = it }, label = { Text("Stay confirmation reference") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                if (stayAddress.isNotBlank()) OutlinedButton(onClick = { openExternal("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(stayAddress)) }, modifier = Modifier.fillMaxWidth()) { Text("Find accommodation in Maps") }
+                if (stayAddress.isNotBlank()) OutlinedButton(onClick = { openExternal("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(stayAddress)) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Find accommodation at $stayAddress in Maps" }) { Text("Find accommodation in Maps") }
                 Divider()
                 Text("5  ·  Day-by-day itinerary", color = Ink, fontWeight = FontWeight.Bold)
                 if (days.isEmpty()) Text("Add your first day and list the places or activities.", color = Muted, fontSize = 12.sp)
@@ -827,7 +827,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 OutlinedTextField(value = day.first, onValueChange = { days[index] = it to day.second }, label = { Text("Day label") }, singleLine = true, modifier = Modifier.weight(1f))
-                                TextButton(onClick = { days.removeAt(index) }) { Text("Remove") }
+                                TextButton(onClick = { days.removeAt(index) }, modifier = Modifier.semantics { contentDescription = "Remove itinerary ${day.first}" }) { Text("Remove") }
                             }
                             OutlinedTextField(value = day.second, onValueChange = { days[index] = day.first to it }, label = { Text("Places & activities") }, placeholder = { Text("Morning, afternoon, evening plans…") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                         }
@@ -856,7 +856,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                             }
                         )
                         Text(entry.first, modifier = Modifier.weight(1f), color = if (entry.second) Muted else Ink)
-                        TextButton(onClick = { checklist.removeAt(index) }) { Text("Remove") }
+                        TextButton(onClick = { checklist.removeAt(index) }, modifier = Modifier.semantics { contentDescription = "Remove packing item ${entry.first}" }) { Text("Remove") }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -878,7 +878,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                             Text(expense.first, color = Ink, fontSize = 13.sp)
                             Text(budgetCurrency + " " + expense.second, color = Muted, fontSize = 11.sp)
                         }
-                        TextButton(onClick = { expenses.removeAt(index) }) { Text("Remove") }
+                        TextButton(onClick = { expenses.removeAt(index) }, modifier = Modifier.semantics { contentDescription = "Remove expense ${expense.first}" }) { Text("Remove") }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1069,7 +1069,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                 if (reminder.isAlarm) {
                     HorizontalDivider(color = Canvas)
                     Text("Alarm controls", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    OutlinedButton(onClick = { soundPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { soundPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = if (alarmSoundUri.isBlank()) "Choose custom alarm sound" else "Change custom alarm sound" }) {
                         Text(if (alarmSoundUri.isBlank()) "Choose alarm sound" else "Change alarm sound")
                     }
                     if (alarmSoundUri.isNotBlank()) Text("A custom sound is selected", color = Muted, fontSize = 11.sp)
@@ -1485,7 +1485,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                         }
                     }
             if (alarm) {
-                OutlinedButton(onClick = { soundPicker.launch(arrayOf("audio/*")) }) {
+                OutlinedButton(onClick = { soundPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.semantics { contentDescription = if (alarmSoundUri.isBlank()) "Choose custom alarm sound" else "Change custom alarm sound" }) {
                     Text(if (alarmSoundUri.isBlank()) "Choose alarm sound" else "Custom sound selected")
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
