@@ -1449,7 +1449,9 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
         }
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-            listOf("M","T","W","T","F","S","S").forEach { Text(it, color = Muted, fontSize = 12.sp) }
+            listOf("Monday" to "M", "Tuesday" to "T", "Wednesday" to "W", "Thursday" to "T", "Friday" to "F", "Saturday" to "S", "Sunday" to "S").forEach { (dayName, abbreviation) ->
+                Text(abbreviation, color = Muted, fontSize = 12.sp, modifier = Modifier.semantics { contentDescription = dayName })
+            }
         }
         LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.fillMaxWidth().height(260.dp), userScrollEnabled = false) {
             items(cells) { day ->
