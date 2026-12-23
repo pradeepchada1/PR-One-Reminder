@@ -1058,7 +1058,15 @@ fun OneReminderApp(database: ReminderDatabase) {
 }
 
 @Composable private fun PlanOverviewTile(title: String, count: String, modifier: Modifier = Modifier, selected: Boolean, onClick: () -> Unit) {
-    Card(modifier.clickable(onClick = onClick), colors = CardDefaults.cardColors(containerColor = if (selected) Blue.copy(alpha = .10f) else Color.White), shape = RoundedCornerShape(16.dp)) {
+    Card(
+        modifier.semantics {
+            contentDescription = "$count $title"
+            role = Role.Button
+            this.selected = selected
+        }.clickable(role = Role.Button, onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = if (selected) Blue.copy(alpha = .10f) else Color.White),
+        shape = RoundedCornerShape(16.dp)
+    ) {
         Column(Modifier.fillMaxWidth().padding(12.dp)) {
             Text(count, color = if (selected) Blue else Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(title, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
@@ -1076,7 +1084,14 @@ fun OneReminderApp(database: ReminderDatabase) {
 }
 
 @Composable private fun DashboardAction(label: String, symbol: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Card(modifier.clickable(onClick = onClick), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+    Card(
+        modifier.semantics {
+            contentDescription = "$label action"
+            role = Role.Button
+        }.clickable(role = Role.Button, onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(16.dp)
+    ) {
         Column(Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(symbol, color = Blue, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(label, color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
