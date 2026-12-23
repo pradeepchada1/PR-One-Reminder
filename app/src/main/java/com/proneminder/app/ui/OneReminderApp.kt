@@ -231,10 +231,20 @@ fun OneReminderApp(database: ReminderDatabase) {
             }
         }
     }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp).then(if (page in setOf("Home", "My Plans", "Settings", "Calendar")) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp).then(if (page in setOf("Home", "My Plans", "Settings", "Calendar", "Alarms")) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
             Spacer(Modifier.height(18.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(painter = androidx.compose.ui.res.painterResource(id = com.pronereminder.app.R.drawable.ic_one_reminder), contentDescription = "One Reminder logo", modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                Box(
+                    Modifier.size(48.dp).background(Blue.copy(alpha = .10f), RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = androidx.compose.ui.res.painterResource(id = com.pronereminder.app.R.drawable.ic_one_reminder),
+                        contentDescription = "One Reminder logo",
+                        modifier = Modifier.size(42.dp).clip(RoundedCornerShape(9.dp)),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                    )
+                }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text("One Reminder", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
