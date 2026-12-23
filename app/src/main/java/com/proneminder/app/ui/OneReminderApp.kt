@@ -766,7 +766,9 @@ fun OneReminderApp(database: ReminderDatabase) {
     var budgetCurrency by remember(reminder.id) { mutableStateOf(stored?.optString("budgetCurrency", "INR") ?: "INR") }
     var budgetText by remember(reminder.id) { mutableStateOf(stored?.optString("budget", "") ?: "") }
     var departureAt by remember(reminder.id) { mutableLongStateOf(reminder.scheduledAt) }
-    val legacyItinerary = stored?.optString("itinerary", "").orEmpty()
+    val legacyItinerary = stored?.optString("itinerary", "").orEmpty().ifBlank {
+        if (stored == null && reminder.notes.isNotBlank()) reminder.notes else ""
+    }
     val days = remember(reminder.id) {
         mutableStateListOf<Pair<String, String>>().apply {
             val array = stored?.optJSONArray("days")
@@ -1362,7 +1364,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     val context = LocalContext.current
     var title by remember { mutableStateOf("") }
     var entryType by remember { mutableStateOf(initialEntryType) }
-    var category by remember { mutableStateOf("Personal") }
+    var category by remember { mutableStateOf(if (initialEntryType == "Trip") "Travel" else "Personal") }
     var alarm by remember { mutableStateOf(false) }
     var alarmSoundUri by remember { mutableStateOf("") }
     var alarmVibration by remember { mutableStateOf(true) }
