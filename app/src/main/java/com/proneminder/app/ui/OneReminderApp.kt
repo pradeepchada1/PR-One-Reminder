@@ -794,11 +794,11 @@ fun OneReminderApp(database: ReminderDatabase) {
                 OutlinedButton(onClick = {
                     val cal = Calendar.getInstance().apply { timeInMillis = departureAt }
                     DatePickerDialog(context, { _, y, m, d -> cal.set(y, m, d); departureAt = cal.timeInMillis }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
-                }, modifier = Modifier.fillMaxWidth()) { Text("Departure: " + SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(departureAt))) }
+                }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Choose departure date" }) { Text("Departure: " + SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(departureAt))) }
                 OutlinedButton(onClick = {
                     val cal = Calendar.getInstance().apply { timeInMillis = departureAt }
                     TimePickerDialog(context, { _, h, min -> cal.set(Calendar.HOUR_OF_DAY, h); cal.set(Calendar.MINUTE, min); departureAt = cal.timeInMillis }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), false).show()
-                }, modifier = Modifier.fillMaxWidth()) { Text("Departure time: " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(departureAt))) }
+                }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Choose departure time" }) { Text("Departure time: " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(departureAt))) }
                 Divider()
                 Text("3  ·  Transport & tickets", color = Ink, fontWeight = FontWeight.Bold)
                 var transportExpanded by remember { mutableStateOf(false) }
@@ -908,11 +908,11 @@ fun OneReminderApp(database: ReminderDatabase) {
                     OutlinedButton(onClick = {
                         val cal = Calendar.getInstance().apply { timeInMillis = returnAt }
                         DatePickerDialog(context, { _, y, m, d -> cal.set(y, m, d); returnAt = cal.timeInMillis }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Return: " + SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(returnAt))) }
+                    }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Choose return date" }) { Text("Return: " + SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(returnAt))) }
                     OutlinedButton(onClick = {
                         val cal = Calendar.getInstance().apply { timeInMillis = returnAt }
                         TimePickerDialog(context, { _, h, min -> cal.set(Calendar.HOUR_OF_DAY, h); cal.set(Calendar.MINUTE, min); returnAt = cal.timeInMillis }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), false).show()
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Return reminder time: " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(returnAt))) }
+                    }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Choose return reminder time" }) { Text("Return reminder time: " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(returnAt))) }
                 }
             }
         },
@@ -1371,11 +1371,11 @@ fun OneReminderApp(database: ReminderDatabase) {
                 OutlinedButton(onClick = {
                     val c = Calendar.getInstance().apply { timeInMillis = selectedAt }
                     DatePickerDialog(context, { _, y, m, d -> c.set(y,m,d); selectedAt = c.timeInMillis }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
-                }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("▦  $dateText", fontSize = 11.sp, maxLines = 1) }
+                }, modifier = Modifier.weight(1f).semantics { contentDescription = "Choose reminder date" }, shape = RoundedCornerShape(14.dp)) { Text("▦  $dateText", fontSize = 11.sp, maxLines = 1) }
                 OutlinedButton(onClick = {
                     val c = Calendar.getInstance().apply { timeInMillis = selectedAt }
                     TimePickerDialog(context, { _, h, min -> c.set(Calendar.HOUR_OF_DAY,h); c.set(Calendar.MINUTE,min); selectedAt = c.timeInMillis }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), false).show()
-                }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("◷  $timeText", fontSize = 11.sp) }
+                }, modifier = Modifier.weight(1f).semantics { contentDescription = "Choose reminder time" }, shape = RoundedCornerShape(14.dp)) { Text("◷  $timeText", fontSize = 11.sp) }
             }
             Text("CATEGORY", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             var categoryExpanded by remember { mutableStateOf(false) }
