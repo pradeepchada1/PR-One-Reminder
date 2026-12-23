@@ -880,6 +880,15 @@ fun OneReminderApp(database: ReminderDatabase) {
     var title by remember(reminder.id) { mutableStateOf(reminder.title) }
     var scheduledAt by remember(reminder.id) { mutableLongStateOf(reminder.scheduledAt) }
     var notes by remember(reminder.id) { mutableStateOf(reminder.notes) }
+    var repeatRule by remember(reminder.id) { mutableStateOf(reminder.repeatRule) }
+    var repeatIntervalText by remember(reminder.id) { mutableStateOf(reminder.repeatInterval.coerceAtLeast(1).toString()) }
+    var repeatWeekdays by remember(reminder.id) {
+        mutableStateOf(reminder.repeatWeekdays.split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it in Calendar.SUNDAY..Calendar.SATURDAY }.toSet())
+    }
+    var repeatUntilEnabled by remember(reminder.id) { mutableStateOf(reminder.repeatUntil != null && reminder.repeatUntil > 0L) }
+    var repeatUntil by remember(reminder.id) { mutableLongStateOf(reminder.repeatUntil?.takeIf { it > 0L } ?: (reminder.scheduledAt + 30L * 24 * 60 * 60 * 1000)) }
+    var repeatCountText by remember(reminder.id) { mutableStateOf(reminder.repeatCount?.toString() ?: "") }
+    var repeatExpanded by remember(reminder.id) { mutableStateOf(false) }
     var alarmSoundUri by remember(reminder.id) { mutableStateOf(reminder.alarmSoundUri) }
     var alarmVibration by remember(reminder.id) { mutableStateOf(reminder.alarmVibration) }
     var alarmVolume by remember(reminder.id) { mutableFloatStateOf(reminder.alarmVolume.coerceIn(0.1f, 1f)) }
@@ -903,6 +912,65 @@ fun OneReminderApp(database: ReminderDatabase) {
                     val c = Calendar.getInstance().apply { timeInMillis = scheduledAt }
                     TimePickerDialog(context, { _, h, min -> c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, min); scheduledAt = c.timeInMillis }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), false).show()
                 }, modifier = Modifier.fillMaxWidth()) { Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(scheduledAt))) }
+                HorizontalDivider(color = Canvas)
+                Text("Repeat schedule", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Box {
+                    OutlinedButton(onClick = { repeatExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (repeatRule == "Never") "Does not repeat" else repeatRule, modifier = Modifier.fillMaxWidth())
+                    }
+                    DropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) {
+                        listOf("Never", "Daily", "Weekdays", "Weekly", "Selected weekdays", "Monthly", "Yearly", "Custom").forEach { option ->
+                            DropdownMenuItem(text = { Text(option) }, onClick = { repeatRule = option; repeatExpanded = false })
+                        }
+                    }
+                }
+                if (repeatRule != "Never") {
+                    OutlinedTextField(
+                        value = repeatIntervalText,
+                        onValueChange = { repeatIntervalText = it.filter(Char::isDigit).take(3) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(when (repeatRule) {
+                            "Daily" -> "Repeat every N days"
+                            "Weekdays" -> "Repeat every N working days"
+                            "Weekly" -> "Repeat every N weeks"
+                            "Selected weekdays" -> "Repeat selected days every N weeks"
+                            "Monthly" -> "Repeat every N months"
+                            "Yearly" -> "Repeat every N years"
+                            else -> "Custom interval (days)"
+                        }) },
+                        singleLine = true
+                    )
+                    if (repeatRule == "Selected weekdays") {
+                        Text("Repeat on", color = Ink, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+                        val weekdayOptions = listOf("Sun" to Calendar.SUNDAY, "Mon" to Calendar.MONDAY, "Tue" to Calendar.TUESDAY, "Wed" to Calendar.WEDNESDAY, "Thu" to Calendar.THURSDAY, "Fri" to Calendar.FRIDAY, "Sat" to Calendar.SATURDAY)
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            weekdayOptions.forEach { (label, day) ->
+                                FilterChip(selected = day in repeatWeekdays, onClick = {
+                                    repeatWeekdays = if (day in repeatWeekdays) repeatWeekdays - day else repeatWeekdays + day
+                                }, label = { Text(label, fontSize = 10.sp) })
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = repeatUntilEnabled, onCheckedChange = { repeatUntilEnabled = it })
+                        Text("Set recurrence end date", color = Ink, fontSize = 12.sp)
+                    }
+                    if (repeatUntilEnabled) {
+                        OutlinedButton(onClick = {
+                            val c = Calendar.getInstance().apply { timeInMillis = repeatUntil }
+                            DatePickerDialog(context, { _, y, m, d -> c.set(y, m, d); repeatUntil = c.timeInMillis }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Ends: " + SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(repeatUntil)))
+                        }
+                    }
+                    OutlinedTextField(
+                        value = repeatCountText,
+                        onValueChange = { repeatCountText = it.filter(Char::isDigit).take(4) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Maximum occurrences (optional)") },
+                        singleLine = true
+                    )
+                }
                 if (reminder.isAlarm) {
                     HorizontalDivider(color = Canvas)
                     Text("Alarm controls", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -921,13 +989,20 @@ fun OneReminderApp(database: ReminderDatabase) {
             }
         },
         confirmButton = {
-            TextButton(enabled = title.isNotBlank(), onClick = {
+            TextButton(enabled = title.isNotBlank() && (repeatRule != "Selected weekdays" || repeatWeekdays.isNotEmpty()) && (repeatRule == "Never" || (repeatIntervalText.toIntOrNull() ?: 0) in 1..365), onClick = {
                 onSave(reminder.copy(
                     title = title.trim(),
                     scheduledAt = scheduledAt,
                     snoozedUntil = null,
                     notes = notes,
                     status = "Pending",
+                    repeatRule = repeatRule,
+                    repeatInterval = repeatIntervalText.toIntOrNull()?.coerceIn(1, 365) ?: 1,
+                    repeatWeekdays = if (repeatRule == "Selected weekdays") repeatWeekdays.sorted().joinToString(",") else "",
+                    repeatUntil = if (repeatRule != "Never" && repeatUntilEnabled) repeatUntil else null,
+                    repeatCount = if (repeatRule != "Never") repeatCountText.toIntOrNull()?.coerceIn(1, 9999) else null,
+                    completedOccurrences = if (repeatRule != reminder.repeatRule || scheduledAt != reminder.scheduledAt) 0 else reminder.completedOccurrences,
+                    recurrenceAnchorAt = if (repeatRule != reminder.repeatRule || scheduledAt != reminder.scheduledAt) scheduledAt else reminder.recurrenceAnchorAt,
                     alarmSoundUri = if (reminder.isAlarm) alarmSoundUri else reminder.alarmSoundUri,
                     alarmVibration = if (reminder.isAlarm) alarmVibration else reminder.alarmVibration,
                     alarmVolume = if (reminder.isAlarm) alarmVolume else reminder.alarmVolume
