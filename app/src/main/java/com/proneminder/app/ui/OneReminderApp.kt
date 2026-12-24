@@ -456,7 +456,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                                 onClick = { quickPreview = QuickAddParser.parse(quickText) },
                                 enabled = quickText.isNotBlank(), modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(13.dp)
-                            ) { Text("Preview & save") }
+                            ) { Text("Review schedule") }
                         }
                     }
                 }
@@ -869,7 +869,46 @@ fun OneReminderApp(database: ReminderDatabase) {
             }
         }
     }
-    if (quickPreview != null) AlertDialog(onDismissRequest = { quickPreview = null }, title = { Text("Review your schedule") }, text = { Column { Text(quickPreview!!.title, fontWeight = FontWeight.SemiBold); Text(SimpleDateFormat("EEE, d MMM yyyy • h:mm a", Locale.getDefault()).format(Date(quickPreview!!.scheduledAt)), color = Muted) } }, confirmButton = { TextButton(onClick = { val item = quickPreview!!; scope.launch { val id = database.reminderDao().insert(item); ReminderScheduler.schedule(context, item.copy(id = id)) }; quickText = ""; quickPreview = null }) { Text("Save reminder") } }, dismissButton = { TextButton(onClick = { quickPreview = null }) { Text("Edit") } })
+    if (quickPreview != null) {
+        val previewItem = quickPreview!!
+        AlertDialog(
+            onDismissRequest = { quickPreview = null },
+            title = { Text("Review your schedule", color = Ink, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Check what One Reminder understood before saving.", color = Muted, fontSize = 12.sp)
+                    Surface(color = Blue.copy(alpha = .07f), shape = RoundedCornerShape(15.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(previewItem.title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = Blue, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text(SimpleDateFormat("EEEE, d MMM yyyy", Locale.getDefault()).format(Date(previewItem.scheduledAt)), color = Ink, fontSize = 13.sp)
+                            }
+                            Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(previewItem.scheduledAt)), color = Blue, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            if (previewItem.repeatRule != "Never") {
+                                Divider(color = Blue.copy(alpha = .15f))
+                                Text("Repeats: ${previewItem.repeatRule}", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                    Text("You can still go back and change the wording.", color = Muted, fontSize = 11.sp)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val item = previewItem
+                    scope.launch {
+                        val id = database.reminderDao().insert(item)
+                        ReminderScheduler.schedule(context, item.copy(id = id))
+                    }
+                    quickText = ""
+                    quickPreview = null
+                }) { Text("Save reminder") }
+            },
+            dismissButton = { TextButton(onClick = { quickPreview = null }) { Text("Back to edit") } }
+        )
+    }
     if (tripPlannerReminder != null) TripPlannerDialog(
         reminder = tripPlannerReminder!!,
         onDismiss = { tripPlannerReminder = null },
