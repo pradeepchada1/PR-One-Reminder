@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
@@ -745,7 +746,11 @@ fun OneReminderApp(database: ReminderDatabase) {
                         try { exactAlarmSettingsLauncher.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }
                         catch (_: Exception) { Toast.makeText(context, "Could not open Android app settings. Please open One Reminder from your phone settings.", Toast.LENGTH_LONG).show() }
                     },
-                    backupFeedback = backupFeedback
+                    backupFeedback = backupFeedback,
+                    onOpenPrivacyPolicy = {
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://pradeepchada1.github.io/PR-One-Reminder/privacy-policy.html"))) }
+                        catch (_: Exception) { Toast.makeText(context, "Could not open the privacy policy. Please try again later.", Toast.LENGTH_LONG).show() }
+                    }
                 )
             } else if (page == "Alarms") {
                 val alarms = reminders.filter { it.isAlarm }.sortedBy { it.scheduledAt }
@@ -911,7 +916,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                             }
                             Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(previewItem.scheduledAt)), color = Blue, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Label, contentDescription = null, tint = Blue, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Bookmark, contentDescription = null, tint = Blue, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(7.dp))
                                 Text("${previewItem.entryType} • ${previewItem.category}", color = Ink, fontSize = 12.sp)
                             }
@@ -2336,7 +2341,7 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
     }
 }
 
-@Composable private fun SettingsPage(notificationsAllowed: Boolean, exactAlarmsAllowed: Boolean, onRequestNotifications: () -> Unit, onOpenNotificationSettings: () -> Unit, onRequestExactAlarms: () -> Unit, onExport: () -> Unit, onImport: () -> Unit, onOpenDeviceSettings: () -> Unit, backupFeedback: String) {
+@Composable private fun SettingsPage(notificationsAllowed: Boolean, exactAlarmsAllowed: Boolean, onRequestNotifications: () -> Unit, onOpenNotificationSettings: () -> Unit, onRequestExactAlarms: () -> Unit, onExport: () -> Unit, onImport: () -> Unit, onOpenDeviceSettings: () -> Unit, backupFeedback: String, onOpenPrivacyPolicy: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Settings", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
         Text("Keep your reminders reliable and your schedules backed up.", color = Muted, fontSize = 13.sp)
@@ -2415,6 +2420,14 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
                     }
                 }
                 Text("Keep your backup file somewhere safe. It may contain personal schedule details.", color = Muted, fontSize = 11.sp)
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Privacy & support", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("Review how One Reminder handles schedules, voice input and backups.", color = Muted, fontSize = 12.sp)
+                Text("Read privacy policy", color = Blue, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onOpenPrivacyPolicy))
+                Text("Support: prmakers1@gmail.com", color = Muted, fontSize = 12.sp)
             }
         }
         Text("Your schedules are stored locally on this device. Alert delivery also depends on Android permissions and device settings.", color = Muted, fontSize = 12.sp)
