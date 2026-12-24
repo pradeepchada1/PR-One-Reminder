@@ -4,9 +4,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
 }
+
 android {
     namespace = "com.pronereminder.app"
     compileSdk = 36
+
     defaultConfig {
         applicationId = "com.pronereminder.app"
         minSdk = 23
@@ -14,6 +16,27 @@ android {
         versionCode = 2
         versionName = "1.0.1"
     }
+
+    signingConfigs {
+        create("release") {
+            // Credentials are supplied only through environment variables in the
+            // protected release workflow. Never commit a keystore or passwords.
+            val keystorePath = System.getenv("ONE_REMINDER_UPLOAD_KEYSTORE_PATH")
+            if (!keystorePath.isNullOrBlank()) {
+                storeFile = file(keystorePath)
+            }
+            storePassword = System.getenv("ONE_REMINDER_UPLOAD_STORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("ONE_REMINDER_UPLOAD_KEY_ALIAS") ?: ""
+            keyPassword = System.getenv("ONE_REMINDER_UPLOAD_KEY_PASSWORD") ?: ""
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -21,6 +44,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.05.00")
     implementation(composeBom)
