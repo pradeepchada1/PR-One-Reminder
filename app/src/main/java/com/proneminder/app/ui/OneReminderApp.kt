@@ -473,19 +473,50 @@ fun OneReminderApp(database: ReminderDatabase) {
                 OutlinedButton(onClick = { page = "My Plans"; showPlanTrips = true; showPlanHistory = false }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("✈  Open Trip Planner", fontWeight = FontWeight.SemiBold) }
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("Today's agenda", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(if (today.isEmpty()) "Nothing planned for today" else "Your next commitments", color = Muted, fontSize = 11.sp)
+                        Text(
+                            when {
+                                today.isNotEmpty() -> "Your next commitments"
+                                todayCompleted > 0 -> "You've completed today's plans"
+                                else -> "Nothing planned for today"
+                            },
+                            color = Muted, fontSize = 11.sp
+                        )
                     }
-                    TextButton(onClick = { page = "Calendar" }) { Text("View calendar") }
+                    Surface(color = Blue.copy(alpha = 0.09f), shape = RoundedCornerShape(20.dp)) {
+                        Text("${today.size} left", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                    }
+                    TextButton(onClick = { page = "Calendar" }) { Text("Calendar") }
                 }
-                if (today.isEmpty()) EmptyAgenda { showCreate = true }
-                else today.take(5).forEach { reminder ->
-                    ReminderRow(reminder, onComplete = { scope.launch { completeReminderOccurrence(context, database, reminder) } }, onDelete = { scope.launch { ReminderScheduler.cancel(context, reminder.id); database.reminderDao().delete(reminder.id) } }, onEdit = { editingReminder = reminder })
+                if (today.isEmpty() && todayCompleted == 0) {
+                    EmptyAgenda { showCreate = true }
+                } else if (today.isEmpty()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEDF8F2)), shape = RoundedCornerShape(16.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF23845B), modifier = Modifier.size(24.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("All caught up!", color = Color(0xFF1D704D), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("$todayCompleted ${if (todayCompleted == 1) "schedule" else "schedules"} completed today.", color = Color(0xFF4C8068), fontSize = 11.sp)
+                            }
+                        }
+                    }
+                } else {
+                    today.take(5).forEach { reminder ->
+                        ReminderRow(reminder, onComplete = { scope.launch { completeReminderOccurrence(context, database, reminder) } }, onDelete = { scope.launch { ReminderScheduler.cancel(context, reminder.id); database.reminderDao().delete(reminder.id) } }, onEdit = { editingReminder = reminder })
+                    }
+                    if (today.size > 5) {
+                        TextButton(onClick = { page = "Calendar" }, modifier = Modifier.align(Alignment.End)) {
+                            Text("View ${today.size - 5} more today's schedules")
+                        }
+                    }
                 }
                 if (upcoming.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
-                    Text("Coming up", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Coming up", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text("${upcoming.size} shown", color = Muted, fontSize = 11.sp)
+                    }
                     upcoming.forEach { item ->
                         ReminderRow(item, onComplete = { scope.launch { completeReminderOccurrence(context, database, item) } }, onDelete = { scope.launch { ReminderScheduler.cancel(context, item.id); database.reminderDao().delete(item.id) } }, onEdit = { editingReminder = item })
                     }
