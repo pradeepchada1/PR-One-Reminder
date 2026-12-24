@@ -911,7 +911,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                             }
                             Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(previewItem.scheduledAt)), color = Blue, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Category, contentDescription = null, tint = Blue, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Label, contentDescription = null, tint = Blue, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(7.dp))
                                 Text("${previewItem.entryType} • ${previewItem.category}", color = Ink, fontSize = 12.sp)
                             }
