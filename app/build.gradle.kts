@@ -11,7 +11,7 @@ android {
 
     defaultConfig {
         applicationId = "com.pronereminder.app"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 36
         versionCode = 2
         versionName = "1.0.1"
