@@ -33,6 +33,12 @@ One Reminder is a standalone, offline-first Android app for schedules, reminders
 - No login, cloud sync, Android automatic cloud backup or app network permission
 - Local reminder data stays on-device; users can export/import a JSON backup explicitly through the system document picker
 
+## Privacy policy
+- Public policy page: https://pradeepchada1.github.io/PR-One-Reminder/privacy-policy.html
+- The policy is maintained in `docs/privacy-policy.html` and linked from the app's Settings screen.
+- GitHub Pages must be enabled once in repository Settings → Pages with **GitHub Actions** as the deployment source. The `Deploy privacy policy to GitHub Pages` workflow publishes updates from `docs/`.
+- Support contact: prmakers1@gmail.com
+
 ## Build
 Open the repository in Android Studio with JDK 17. Sync Gradle and run the `app` configuration on an Android device. Android Gradle Plugin 8.10.1, Kotlin 2.0.21 and compile SDK 36 are configured.
 
