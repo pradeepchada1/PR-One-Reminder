@@ -1058,20 +1058,42 @@ fun OneReminderApp(database: ReminderDatabase) {
                 OutlinedTextField(stayConfirmation, { stayConfirmation = it }, label = { Text("Stay confirmation reference") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (stayAddress.isNotBlank()) OutlinedButton(onClick = { openExternal("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(stayAddress)) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Find accommodation at $stayAddress in Maps" }) { Text("Find accommodation in Maps") }
                 Divider()
-                TripSectionHeader("5", "Day-by-day itinerary")
-                if (days.isEmpty()) Text("Add your first day and list the places or activities.", color = Muted, fontSize = 12.sp)
-                days.forEachIndexed { index, day ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TripSectionHeader("5", "Day-by-day itinerary")
+                    Spacer(Modifier.weight(1f))
+                    Surface(color = Blue.copy(alpha = 0.09f), shape = RoundedCornerShape(20.dp)) {
+                        Text("${days.size} ${if (days.size == 1) "day" else "days"}", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                    }
+                }
+                if (days.isEmpty()) {
                     Card(colors = CardDefaults.cardColors(containerColor = Canvas), shape = RoundedCornerShape(14.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(value = day.first, onValueChange = { days[index] = it to day.second }, label = { Text("Day label") }, singleLine = true, modifier = Modifier.weight(1f))
-                                TextButton(onClick = { days.removeAt(index) }, modifier = Modifier.semantics { contentDescription = "Remove itinerary ${day.first}" }) { Text("Remove") }
-                            }
-                            OutlinedTextField(value = day.second, onValueChange = { days[index] = day.first to it }, label = { Text("Places & activities") }, placeholder = { Text("Morning, afternoon, evening plans…") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("Your itinerary starts here", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("Add a day, then note the places and activities you want to cover. You can keep each day flexible.", color = Muted, fontSize = 12.sp)
                         }
                     }
                 }
-                OutlinedButton(onClick = { days.add("Day " + (days.size + 1) to "") }, modifier = Modifier.fillMaxWidth()) { Text("+ Add itinerary day") }
+                days.forEachIndexed { index, day ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Canvas), shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Surface(color = Blue, shape = RoundedCornerShape(9.dp)) {
+                                    Text("DAY ${(index + 1).toString().padStart(2, '0')}", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                                }
+                                Spacer(Modifier.weight(1f))
+                                TextButton(onClick = { days.removeAt(index) }, modifier = Modifier.semantics { contentDescription = "Remove itinerary ${day.first}" }) {
+                                    Text("Remove", color = Muted)
+                                }
+                            }
+                            OutlinedTextField(value = day.first, onValueChange = { days[index] = it to day.second }, label = { Text("Day title") }, placeholder = { Text("e.g. Arrival & sightseeing") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = day.second, onValueChange = { days[index] = day.first to it }, label = { Text("Places & activities") }, placeholder = { Text("Morning: …\nAfternoon: …\nEvening: …") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                            Text("${day.second.length} characters", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End))
+                        }
+                    }
+                }
+                OutlinedButton(onClick = { days.add("Day " + (days.size + 1) to "") }, modifier = Modifier.fillMaxWidth()) {
+                    Text("+ Add another day")
+                }
                 Divider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("6  ·  Packing checklist", color = Ink, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
