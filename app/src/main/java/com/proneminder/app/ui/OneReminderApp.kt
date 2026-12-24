@@ -1646,6 +1646,7 @@ fun OneReminderApp(database: ReminderDatabase) {
 }
 
 @Composable private fun ReminderRow(reminder: Reminder, onComplete: () -> Unit, onDelete: () -> Unit, onEdit: () -> Unit, onPauseToggle: (() -> Unit)? = null) {
+    var actionsExpanded by remember(reminder.id) { mutableStateOf(false) }
     // Show the temporary snooze time to the user while retaining scheduledAt as the recurrence anchor.
     val activeSnooze = reminder.snoozedUntil?.takeIf { it > 0L }
     val displayAt = activeSnooze ?: reminder.scheduledAt
@@ -1690,22 +1691,26 @@ fun OneReminderApp(database: ReminderDatabase) {
                     Text(reminder.category, color = Muted, fontSize = 10.sp, maxLines = 1)
                 }
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(end = 8.dp)) {
-                IconButton(onClick = onEdit) { Icon(Icons.Default.Settings, "Edit schedule", tint = Blue) }
-                if (reminder.status == "Overdue") {
-                    TextButton(onClick = onEdit, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
-                        Text("Reschedule", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(end = 7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (!isDone && reminder.status != "Paused") {
+                    TextButton(onClick = onComplete, contentPadding = PaddingValues(horizontal = 9.dp, vertical = 3.dp)) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF23845B), modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Done", color = Color(0xFF23845B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                if (!isDone && reminder.status != "Paused") IconButton(onClick = onComplete) { Icon(Icons.Default.CheckCircle, "Complete", tint = Color(0xFF2EAA78)) }
-                if (onPauseToggle != null && !isDone) {
-                    IconButton(onClick = onPauseToggle) {
-                        Icon(if (reminder.status == "Paused") Icons.Default.PlayArrow else Icons.Default.Pause,
-                            if (reminder.status == "Paused") "Resume alarm" else "Pause alarm",
-                            tint = Blue)
+                Box {
+                    TextButton(onClick = { actionsExpanded = true }, contentPadding = PaddingValues(horizontal = 9.dp, vertical = 3.dp)) {
+                        Text("More  ▾", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
+                        DropdownMenuItem(text = { Text(if (reminder.status == "Overdue") "Reschedule" else "Edit details") }, onClick = { actionsExpanded = false; onEdit() })
+                        if (onPauseToggle != null && !isDone) {
+                            DropdownMenuItem(text = { Text(if (reminder.status == "Paused") "Resume" else "Pause") }, onClick = { actionsExpanded = false; onPauseToggle() })
+                        }
+                        DropdownMenuItem(text = { Text("Delete", color = Color(0xFFC45A43)) }, onClick = { actionsExpanded = false; onDelete() })
                     }
                 }
-                TextButton(onClick = onDelete, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) { Text("Delete", color = Muted, fontSize = 10.sp) }
             }
         }
     }
