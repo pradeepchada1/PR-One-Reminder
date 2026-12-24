@@ -30,7 +30,8 @@ One Reminder is a standalone, offline-first Android app for schedules, reminders
 - AlarmManager exact scheduling when permitted, with an inexact fallback
 - Reboot/time/timezone restoration for future pending alarms
 - Local JSON export/import through Android document picker
-- No login, cloud sync or app network permission
+- No login, cloud sync, Android automatic cloud backup or app network permission
+- Local reminder data stays on-device; users can export/import a JSON backup explicitly through the system document picker
 
 ## Build
 Open the repository in Android Studio with JDK 17. Sync Gradle and run the `app` configuration on an Android device. Android Gradle Plugin 8.10.1, Kotlin 2.0.21 and compile SDK 36 are configured.
