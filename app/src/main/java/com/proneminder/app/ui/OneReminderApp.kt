@@ -1302,6 +1302,8 @@ fun OneReminderApp(database: ReminderDatabase) {
     var repeatUntil by remember(reminder.id) { mutableLongStateOf(reminder.repeatUntil?.takeIf { it > 0L } ?: (reminder.scheduledAt + 30L * 24 * 60 * 60 * 1000)) }
     var repeatCountText by remember(reminder.id) { mutableStateOf(reminder.repeatCount?.toString() ?: "") }
     var repeatExpanded by remember(reminder.id) { mutableStateOf(false) }
+    var leadMinutes by remember(reminder.id) { mutableIntStateOf(reminder.leadMinutes) }
+    var leadExpanded by remember(reminder.id) { mutableStateOf(false) }
     var alarmSoundUri by remember(reminder.id) { mutableStateOf(reminder.alarmSoundUri) }
     var alarmVibration by remember(reminder.id) { mutableStateOf(reminder.alarmVibration) }
     var alarmVolume by remember(reminder.id) { mutableFloatStateOf(reminder.alarmVolume.coerceIn(0.1f, 1f)) }
@@ -1313,18 +1315,30 @@ fun OneReminderApp(database: ReminderDatabase) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (reminder.isAlarm) "Edit alarm" else "Edit schedule", color = Ink, fontWeight = FontWeight.Bold) },
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(if (reminder.isAlarm) "Edit alarm" else "Edit schedule", color = Ink, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                Text("Update the details, timing and alerts.", color = Muted, fontSize = 12.sp)
+            }
+        },
         text = {
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Title") }, singleLine = true)
-                OutlinedButton(onClick = {
-                    val c = Calendar.getInstance().apply { timeInMillis = scheduledAt }
-                    DatePickerDialog(context, { _, y, m, d -> c.set(y, m, d); scheduledAt = c.timeInMillis }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
-                }, modifier = Modifier.fillMaxWidth()) { Text(SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(scheduledAt))) }
-                OutlinedButton(onClick = {
-                    val c = Calendar.getInstance().apply { timeInMillis = scheduledAt }
-                    TimePickerDialog(context, { _, h, min -> c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, min); scheduledAt = c.timeInMillis }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), false).show()
-                }, modifier = Modifier.fillMaxWidth()) { Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(scheduledAt))) }
+            Column(Modifier.heightIn(max = 620.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Title") }, placeholder = { Text("What do you need to remember?") }, singleLine = true, shape = RoundedCornerShape(14.dp))
+                Text("DATE & TIME", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        val c = Calendar.getInstance().apply { timeInMillis = scheduledAt }
+                        DatePickerDialog(context, { _, y, m, d -> c.set(y, m, d); scheduledAt = c.timeInMillis }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
+                    }, modifier = Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(13.dp)) {
+                        Text(SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(scheduledAt)), fontSize = 11.sp, maxLines = 1)
+                    }
+                    OutlinedButton(onClick = {
+                        val c = Calendar.getInstance().apply { timeInMillis = scheduledAt }
+                        TimePickerDialog(context, { _, h, min -> c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, min); scheduledAt = c.timeInMillis }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), false).show()
+                    }, modifier = Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(13.dp)) {
+                        Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(scheduledAt)), fontSize = 12.sp)
+                    }
+                }
                 HorizontalDivider(color = Canvas)
                 Text("Repeat schedule", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Box {
@@ -1403,6 +1417,31 @@ fun OneReminderApp(database: ReminderDatabase) {
                         singleLine = true
                     )
                 }
+                var leadSectionExpanded by remember(reminder.id) { mutableStateOf(false) }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    shape = RoundedCornerShape(15.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5EDF6))
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("NOTIFICATION", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                        Text("Choose when the alert should arrive.", color = Muted, fontSize = 10.sp)
+                        Box {
+                            OutlinedButton(onClick = { leadSectionExpanded = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(when (leadMinutes) { 0 -> "At scheduled time"; 5 -> "5 minutes before"; 10 -> "10 minutes before"; 30 -> "30 minutes before"; 60 -> "1 hour before"; 1440 -> "1 day before"; else -> "At scheduled time" }, modifier = Modifier.weight(1f), color = Ink, textAlign = androidx.compose.ui.text.style.TextAlign.Start, fontSize = 12.sp)
+                                    Text("Change ▾", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            DropdownMenu(leadSectionExpanded, { leadSectionExpanded = false }) {
+                                listOf(0, 5, 10, 30, 60, 1440).forEach { n ->
+                                    DropdownMenuItem(text = { Text(if (n == 0) "At scheduled time" else if (n == 1440) "1 day before" else if (n == 60) "1 hour before" else "$n minutes before") }, onClick = { leadMinutes = n; leadSectionExpanded = false })
+                                }
+                            }
+                        }
+                    }
+                }
                 if (reminder.isAlarm) {
                     HorizontalDivider(color = Canvas)
                     Text("Alarm controls", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -1440,6 +1479,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                 onSave(reminder.copy(
                     title = title.trim(),
                     scheduledAt = scheduledAt,
+                    leadMinutes = leadMinutes,
                     snoozedUntil = null,
                     notes = notes,
                     status = "Pending",
