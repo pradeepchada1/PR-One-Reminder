@@ -1621,7 +1621,11 @@ fun OneReminderApp(database: ReminderDatabase) {
         else -> Blue
     }
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clickable(
+            role = Role.Button,
+            onClickLabel = "Edit ${reminder.title}",
+            onClick = onEdit
+        ),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(20.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
