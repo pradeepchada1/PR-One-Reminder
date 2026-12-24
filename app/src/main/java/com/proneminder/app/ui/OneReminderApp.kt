@@ -113,6 +113,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     var showExactAlarmEducation by remember { mutableStateOf(false) }
     var showSpeechSetup by remember { mutableStateOf(false) }
     var isListening by remember { mutableStateOf(false) }
+    var voicePartialText by remember { mutableStateOf("") }
     val speechRecognizer = remember(context) {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) null
         else if (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
@@ -127,6 +128,7 @@ fun OneReminderApp(database: ReminderDatabase) {
             override fun onEndOfSpeech() { isListening = false }
             override fun onError(error: Int) {
                 isListening = false
+                voicePartialText = ""
                 val message = when (error) {
                     SpeechRecognizer.ERROR_AUDIO -> "Microphone audio could not be captured. Check microphone access."
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Allow microphone access for One Reminder and try again."
@@ -139,13 +141,15 @@ fun OneReminderApp(database: ReminderDatabase) {
             override fun onResults(results: Bundle?) {
                 isListening = false
                 val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!spoken.isNullOrBlank()) quickText = spoken
-                else Toast.makeText(context, "No speech was recognized. Please try again.", Toast.LENGTH_SHORT).show()
+                if (!spoken.isNullOrBlank()) { quickText = spoken; voicePartialText = "" }
+                else { voicePartialText = ""; Toast.makeText(context, "No speech was recognized. Please try again.", Toast.LENGTH_SHORT).show() }
             }
-            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) {
+                voicePartialText = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+            }
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
-        onDispose { isListening = false; speechRecognizer?.destroy() }
+        onDispose { isListening = false; voicePartialText = ""; speechRecognizer?.destroy() }
     }
     val microphonePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -431,10 +435,23 @@ fun OneReminderApp(database: ReminderDatabase) {
                                 }
                             }
                         }
+                        if (isListening || voicePartialText.isNotBlank()) {
+                            Surface(color = Blue.copy(alpha = .06f), shape = RoundedCornerShape(11.dp)) {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(if (isListening) "Listening" else "Heard", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(voicePartialText.ifBlank { "Speak now… tap Stop when finished" }, color = Ink, fontSize = 12.sp, maxLines = 2)
+                                }
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
                                 onClick = {
-                                    if (!SpeechRecognizer.isRecognitionAvailable(context) || speechRecognizer == null) {
+                                    if (isListening) {
+                                        speechRecognizer?.cancel()
+                                        isListening = false
+                                        voicePartialText = ""
+                                    } else if (!SpeechRecognizer.isRecognitionAvailable(context) || speechRecognizer == null) {
                                         showSpeechSetup = true
                                     } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                                         microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -445,15 +462,15 @@ fun OneReminderApp(database: ReminderDatabase) {
                                             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                                             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
                                         }
+                                        voicePartialText = ""
                                         try { speechRecognizer.startListening(intent); isListening = true }
                                         catch (_: Exception) { isListening = false; showSpeechSetup = true }
                                     }
                                 },
-                                enabled = !isListening,
                                 modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)
-                            ) { Icon(Icons.Default.Mic, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)); Text(if (isListening) "Listening…" else "Speak") }
+                            ) { Icon(Icons.Default.Mic, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)); Text(if (isListening) "Stop" else "Speak") }
                             Button(
-                                onClick = { quickPreview = QuickAddParser.parse(quickText) },
+                                onClick = { val parsed = QuickAddParser.parse(quickText); if (parsed == null) Toast.makeText(context, "Enter what you want to remember first.", Toast.LENGTH_SHORT).show() else quickPreview = parsed },
                                 enabled = quickText.isNotBlank(), modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(13.dp)
                             ) { Text("Review schedule") }
