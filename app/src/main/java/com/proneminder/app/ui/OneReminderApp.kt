@@ -414,6 +414,13 @@ fun OneReminderApp(database: ReminderDatabase) {
                             value = quickText, onValueChange = { quickText = it },
                             modifier = Modifier.fillMaxWidth(),
                             placeholder = { Text("e.g. Tomorrow 9 AM, visit the bank", fontSize = 12.sp) },
+                            trailingIcon = {
+                                if (quickText.isNotBlank()) {
+                                    IconButton(onClick = { quickText = ""; quickPreview = null }) {
+                                        Text("×", color = Muted, fontSize = 22.sp)
+                                    }
+                                }
+                            },
                             singleLine = true, shape = RoundedCornerShape(15.dp)
                         )
                         if (quickText.isBlank()) {
@@ -1243,9 +1250,39 @@ fun OneReminderApp(database: ReminderDatabase) {
                     OutlinedTextField(budgetCurrency, { budgetCurrency = it.take(5).uppercase(Locale.ROOT) }, modifier = Modifier.width(92.dp), label = { Text("Currency") }, singleLine = true)
                     OutlinedTextField(budgetText, { budgetText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(14) }, modifier = Modifier.weight(1f), label = { Text("Total budget") }, singleLine = true)
                 }
-                Text("Recorded expenses: " + budgetCurrency + " " + String.format(Locale.getDefault(), "%.2f", spent) +
-                    if (budget > 0) "  ·  Remaining: " + budgetCurrency + " " + String.format(Locale.getDefault(), "%.2f", budget - spent) else "",
-                    color = if (budget > 0 && spent > budget) Color(0xFFB4533C) else Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                if (budget > 0) {
+                    val budgetProgress = (spent / budget).toFloat().coerceIn(0f, 1f)
+                    val overBudget = spent > budget
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = if (overBudget) Color(0xFFFFF3EF) else Blue.copy(alpha = .06f)),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(if (overBudget) "Budget exceeded" else "Budget used", color = if (overBudget) Color(0xFFB4533C) else Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(budgetCurrency + " " + String.format(Locale.getDefault(), "%.2f", spent) + " of " + budgetCurrency + " " + String.format(Locale.getDefault(), "%.2f", budget), color = Muted, fontSize = 11.sp)
+                                }
+                                Text(String.format(Locale.getDefault(), "%.0f%%", spent / budget * 100), color = if (overBudget) Color(0xFFB4533C) else Blue, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            }
+                            LinearProgressIndicator(
+                                progress = { budgetProgress },
+                                modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(8.dp)),
+                                color = if (overBudget) Color(0xFFB4533C) else Blue,
+                                trackColor = Color.White
+                            )
+                            Text(
+                                if (overBudget) "Over by " + budgetCurrency + " " + String.format(Locale.getDefault(), "%.2f", spent - budget)
+                                else "Remaining: " + budgetCurrency + " " + String.format(Locale.getDefault(), "%.2f", budget - spent),
+                                color = if (overBudget) Color(0xFFB4533C) else Color(0xFF23845B),
+                                fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                } else {
+                    Text("Recorded expenses: " + budgetCurrency + " " + String.format(Locale.getDefault(), "%.2f", spent) + "  ·  Add a total budget to track your trip spending.",
+                        color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
                 expenses.forEachIndexed { index, expense ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -2110,6 +2147,7 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
 
 @Composable private fun CalendarPage(reminders: List<Reminder>, onAdd: () -> Unit, onComplete: (Reminder) -> Unit, onDelete: (Reminder) -> Unit, onEdit: (Reminder) -> Unit) {
     var monthOffset by remember { mutableIntStateOf(0) }
+    var dayFilter by remember { mutableStateOf("All") }
     val month = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1); add(Calendar.MONTH, monthOffset) }
     var selectedDay by remember(monthOffset) { mutableIntStateOf(Calendar.getInstance().get(Calendar.DAY_OF_MONTH).takeIf { monthOffset == 0 } ?: 1) }
     val year = month.get(Calendar.YEAR)
@@ -2222,7 +2260,23 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
                 TextButton(onClick = onAdd) { Icon(Icons.Default.Add, null); Text("Add") }
             }
         }
-        val selected = reminders.filter { r -> val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }; d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == selectedDay }.sortedBy { it.scheduledAt }
+        val selectedAll = reminders.filter { r -> val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }; d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == selectedDay }.sortedBy { it.scheduledAt }
+        val filterOptions = listOf("All", "Pending", "Completed", "Overdue", "Paused")
+        val selected = selectedAll.filter { item -> dayFilter == "All" || item.status == dayFilter }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            filterOptions.forEach { option ->
+                val count = if (option == "All") selectedAll.size else selectedAll.count { it.status == option }
+                FilterChip(
+                    selected = dayFilter == option,
+                    onClick = { dayFilter = option },
+                    label = { Text("$option ($count)", fontSize = 11.sp) },
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+        }
         if (selected.isEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -2235,9 +2289,16 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = Blue, modifier = Modifier.size(28.dp))
-                    Text("A clear day ahead", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text("There are no schedules on this date. Add a reminder or plan whenever you're ready.", color = Muted, fontSize = 12.sp)
-                    TextButton(onClick = onAdd) { Icon(Icons.Default.Add, null); Text("Add schedule") }
+                    Text(
+                        if (selectedAll.isEmpty()) "A clear day ahead" else "No $dayFilter schedules",
+                        color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        if (selectedAll.isEmpty()) "There are no schedules on this date. Add a reminder or plan whenever you're ready."
+                        else "Try another status filter to see the schedules for this day.",
+                        color = Muted, fontSize = 12.sp
+                    )
+                    if (selectedAll.isEmpty()) TextButton(onClick = onAdd) { Icon(Icons.Default.Add, null); Text("Add schedule") }
                 }
             }
         } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
