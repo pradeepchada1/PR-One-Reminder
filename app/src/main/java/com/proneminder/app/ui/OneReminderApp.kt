@@ -2171,9 +2171,9 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
 
 @Composable private fun CalendarPage(reminders: List<Reminder>, onAdd: () -> Unit, onComplete: (Reminder) -> Unit, onDelete: (Reminder) -> Unit, onEdit: (Reminder) -> Unit) {
     var monthOffset by remember { mutableIntStateOf(0) }
-    var dayFilter by remember(monthOffset, selectedDay) { mutableStateOf("All") }
     val month = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1); add(Calendar.MONTH, monthOffset) }
     var selectedDay by remember(monthOffset) { mutableIntStateOf(Calendar.getInstance().get(Calendar.DAY_OF_MONTH).takeIf { monthOffset == 0 } ?: 1) }
+    var dayFilter by remember(monthOffset, selectedDay) { mutableStateOf("All") }
     val year = month.get(Calendar.YEAR)
     val monthIndex = month.get(Calendar.MONTH)
     val days = month.getActualMaximum(Calendar.DAY_OF_MONTH)
