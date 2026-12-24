@@ -10,8 +10,10 @@ One Reminder is a standalone, offline-first Android app for schedules, reminders
 
 ## Android project
 - Native Kotlin + Jetpack Compose
-- Application ID: `com.pronereminder.app`
+- Permanent application ID and namespace: `com.pronereminder.app`
 - Minimum Android: API 23
+- Target Android: API 36 (Android 16) for current Google Play submission requirements
+- Compile SDK: 36
 - Local Room database: `one_reminder.db`
 - AlarmManager scheduling and reboot/time/timezone restoration receiver
 - Notification channel: One Reminder alerts
@@ -48,6 +50,8 @@ Open the repository in Android Studio with JDK 17. Sync Gradle and run the `app`
 - Add custom alarm sound/vibration/volume controls and a permission education screen
 - Test notification, alarm, reboot, time-change and battery behavior across physical Android devices
 - Add Gradle wrapper, automated tests, accessibility review and release signing configuration
+- Complete Play Console app-content, Data safety, privacy-policy, exact-alarm and full-screen-intent declarations as applicable
+- Produce and verify a signed Android App Bundle (AAB) and complete pre-launch testing
 
 ## Reliability and privacy
 Core data is stored locally. Android exact-alarm and notification permissions are controlled by the OS. Battery optimization, OEM background limits, Do Not Disturb and device settings can affect delivery. The app does not claim to override silent mode or Do Not Disturb. JSON backup files are user-managed through Android's document picker.
