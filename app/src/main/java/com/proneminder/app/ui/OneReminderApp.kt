@@ -463,11 +463,15 @@ fun OneReminderApp(database: ReminderDatabase) {
                 Spacer(Modifier.height(16.dp))
                 Text("Quick actions", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DashboardAction("Reminder", "＋", Modifier.weight(1f)) { showCreate = true }
-                    DashboardAction("Calendar", "▦", Modifier.weight(1f)) { page = "Calendar" }
-                    DashboardAction("My Plans", "✓", Modifier.weight(1f)) { page = "My Plans" }
-                    DashboardAction("Alarms", "◷", Modifier.weight(1f)) { page = "Alarms" }
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        DashboardAction("New reminder", "＋", Modifier.weight(1f)) { newEntryType = "Reminder"; showCreate = true }
+                        DashboardAction("Calendar", "▦", Modifier.weight(1f)) { page = "Calendar" }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        DashboardAction("My Plans", "✓", Modifier.weight(1f)) { page = "My Plans" }
+                        DashboardAction("Alarms", "◷", Modifier.weight(1f)) { page = "Alarms" }
+                    }
                 }
                 Spacer(Modifier.height(14.dp))
                 OutlinedButton(onClick = { page = "My Plans"; showPlanTrips = true; showPlanHistory = false }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("✈  Open Trip Planner", fontWeight = FontWeight.SemiBold) }
