@@ -2066,12 +2066,19 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
                         Text("Your calendar", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                         Text("Plan ahead, one day at a time", color = Muted, fontSize = 11.sp)
                     }
-                    TextButton(onClick = { monthOffset = 0 }) { Text("Today") }
+                    TextButton(onClick = {
+                        monthOffset = 0
+                        selectedDay = Calendar.getInstance().get(Calendar.DAY_OF_MONTH)
+                    }) { Text("Today", fontWeight = FontWeight.SemiBold) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(month.time), modifier = Modifier.weight(1f), color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    IconButton(onClick = { monthOffset-- }) { Icon(Icons.Default.CalendarMonth, contentDescription = "Previous month", tint = Blue, modifier = Modifier.size(20.dp)) }
-                    IconButton(onClick = { monthOffset++ }) { Icon(Icons.Default.CalendarMonth, contentDescription = "Next month", tint = Blue, modifier = Modifier.size(20.dp)) }
+                    IconButton(onClick = { monthOffset-- }, modifier = Modifier.semantics { contentDescription = "Previous month" }) {
+                        Text("‹", color = Blue, fontSize = 30.sp, fontWeight = FontWeight.Light)
+                    }
+                    IconButton(onClick = { monthOffset++ }, modifier = Modifier.semantics { contentDescription = "Next month" }) {
+                        Text("›", color = Blue, fontSize = 30.sp, fontWeight = FontWeight.Light)
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DashboardMetricLight("SCHEDULES", monthItems.toString(), Modifier.weight(1f))
