@@ -429,7 +429,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
-                                listOf("Tomorrow 9 AM, call home", "In 30 minutes, take a break", "Today 6 PM, pay the bill").forEach { example ->
+                                listOf("Tomorrow 9 AM, call home", "In 30 minutes, take a break", "Today 6 PM, pay the bill", "Every weekday 8 AM, plan my day", "Next Monday 10 AM, team meeting").forEach { example ->
                                     AssistChip(
                                         onClick = { quickText = example },
                                         label = { Text(example.substringAfter(", "), maxLines = 1, fontSize = 10.sp) },
@@ -910,6 +910,16 @@ fun OneReminderApp(database: ReminderDatabase) {
                                 Text(SimpleDateFormat("EEEE, d MMM yyyy", Locale.getDefault()).format(Date(previewItem.scheduledAt)), color = Ink, fontSize = 13.sp)
                             }
                             Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(previewItem.scheduledAt)), color = Blue, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Category, contentDescription = null, tint = Blue, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text("${previewItem.entryType} • ${previewItem.category}", color = Ink, fontSize = 12.sp)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Notifications, contentDescription = null, tint = Blue, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text(if (previewItem.leadMinutes <= 0) "Notification: at scheduled time" else "Notification: ${previewItem.leadMinutes} minutes before", color = Ink, fontSize = 12.sp)
+                            }
                             if (previewItem.repeatRule != "Never") {
                                 Divider(color = Blue.copy(alpha = .15f))
                                 Text("Repeats: ${previewItem.repeatRule}", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -1079,6 +1089,8 @@ fun OneReminderApp(database: ReminderDatabase) {
     var newItem by remember(reminder.id) { mutableStateOf("") }
     var newExpenseName by remember(reminder.id) { mutableStateOf("") }
     var newExpenseAmount by remember(reminder.id) { mutableStateOf("") }
+    var expenseError by remember(reminder.id) { mutableStateOf("") }
+    var tripFormError by remember(reminder.id) { mutableStateOf("") }
     var returnEnabled by remember(reminder.id) { mutableStateOf(stored?.optLong("returnAt", 0L)?.let { it > 0 } ?: false) }
     var returnAt by remember(reminder.id) { mutableLongStateOf(stored?.optLong("returnAt", 0L)?.takeIf { it > 0 } ?: (reminder.scheduledAt + 24L * 60 * 60 * 1000)) }
     val spent = expenses.sumOf { it.second.replace(",", "").toDoubleOrNull() ?: 0.0 }
@@ -1298,11 +1310,16 @@ fun OneReminderApp(database: ReminderDatabase) {
                 }
                 OutlinedButton(onClick = {
                     val amount = newExpenseAmount.replace(",", "").toDoubleOrNull()
-                    if (newExpenseName.isNotBlank() && amount != null && amount >= 0) {
-                        expenses.add(newExpenseName.trim() to String.format(Locale.US, "%.2f", amount))
-                        newExpenseName = ""; newExpenseAmount = ""
+                    when {
+                        newExpenseName.isBlank() -> expenseError = "Enter an expense name first."
+                        amount == null || amount <= 0 -> expenseError = "Enter an amount greater than zero."
+                        else -> {
+                            expenses.add(newExpenseName.trim() to String.format(Locale.US, "%.2f", amount))
+                            newExpenseName = ""; newExpenseAmount = ""; expenseError = ""
+                        }
                     }
                 }, modifier = Modifier.fillMaxWidth()) { Text("+ Add expense") }
+                if (expenseError.isNotBlank()) Text(expenseError, color = Color(0xFFB4533C), fontSize = 11.sp)
                 Divider()
                 TripSectionHeader("8", "Return reminder")
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1325,7 +1342,9 @@ fun OneReminderApp(database: ReminderDatabase) {
                         val cal = Calendar.getInstance().apply { timeInMillis = returnAt }
                         TimePickerDialog(context, { _, h, min -> cal.set(Calendar.HOUR_OF_DAY, h); cal.set(Calendar.MINUTE, min); returnAt = cal.timeInMillis }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), false).show()
                     }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Choose return reminder time" }) { Text("Return reminder time: " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(returnAt))) }
+                    if (returnAt < departureAt) Text("Return reminder must be after your departure.", color = Color(0xFFB4533C), fontSize = 11.sp)
                 }
+                if (tripFormError.isNotBlank()) Text(tripFormError, color = Color(0xFFB4533C), fontSize = 11.sp)
                 }
                 Row(
                     Modifier.fillMaxWidth().background(Color.White).padding(14.dp),
@@ -1334,6 +1353,10 @@ fun OneReminderApp(database: ReminderDatabase) {
                     OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("Cancel") }
                     Button(
                         onClick = {
+                if (returnEnabled && returnAt < departureAt) {
+                    tripFormError = "Choose a return date and time after departure."
+                } else {
+                tripFormError = ""
                 val checklistArray = JSONArray()
                 checklist.forEach { (label, done) -> checklistArray.put(JSONObject().put("label", label).put("done", done)) }
                 val daysArray = JSONArray()
@@ -1360,6 +1383,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                     .put("returnAt", if (returnEnabled) returnAt else 0L)
                     .toString()
                 onSave(reminder.copy(scheduledAt = departureAt, snoozedUntil = null, notes = notes), if (returnEnabled) returnAt else null)
+                }
                         },
                         enabled = destination.isNotBlank(),
                         modifier = Modifier.weight(1f),
@@ -2147,7 +2171,7 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
 
 @Composable private fun CalendarPage(reminders: List<Reminder>, onAdd: () -> Unit, onComplete: (Reminder) -> Unit, onDelete: (Reminder) -> Unit, onEdit: (Reminder) -> Unit) {
     var monthOffset by remember { mutableIntStateOf(0) }
-    var dayFilter by remember { mutableStateOf("All") }
+    var dayFilter by remember(monthOffset, selectedDay) { mutableStateOf("All") }
     val month = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1); add(Calendar.MONTH, monthOffset) }
     var selectedDay by remember(monthOffset) { mutableIntStateOf(Calendar.getInstance().get(Calendar.DAY_OF_MONTH).takeIf { monthOffset == 0 } ?: 1) }
     val year = month.get(Calendar.YEAR)
@@ -2164,6 +2188,7 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
                     Column(Modifier.weight(1f)) {
                         Text("Your calendar", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                         Text("Plan ahead, one day at a time", color = Muted, fontSize = 11.sp)
+                    Text("$monthItems schedules • $monthPending pending", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                     }
                     TextButton(onClick = {
                         monthOffset = 0
@@ -2261,6 +2286,8 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
             }
         }
         val selectedAll = reminders.filter { r -> val d = Calendar.getInstance().apply { timeInMillis = r.scheduledAt }; d.get(Calendar.YEAR) == year && d.get(Calendar.MONTH) == monthIndex && d.get(Calendar.DAY_OF_MONTH) == selectedDay }.sortedBy { it.scheduledAt }
+        Text(SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Calendar.getInstance().apply { set(year, monthIndex, selectedDay) }.time), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text("${selectedAll.size} schedules on this day", color = Muted, fontSize = 11.sp)
         val filterOptions = listOf("All", "Pending", "Completed", "Overdue", "Paused")
         val selected = selectedAll.filter { item -> dayFilter == "All" || item.status == dayFilter }
         Row(
