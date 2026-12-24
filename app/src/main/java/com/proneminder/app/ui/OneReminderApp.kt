@@ -2104,51 +2104,84 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
 @Composable private fun SettingsPage(notificationsAllowed: Boolean, exactAlarmsAllowed: Boolean, onRequestNotifications: () -> Unit, onOpenNotificationSettings: () -> Unit, onRequestExactAlarms: () -> Unit, onExport: () -> Unit, onImport: () -> Unit, onOpenDeviceSettings: () -> Unit, backupFeedback: String) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Settings", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Text("Keep your reminders reliable and your schedules backed up.", color = Muted, fontSize = 13.sp)
+
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Reliable alerts", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text("Allow these Android permissions so reminders and alarms can reach you on time.", color = Muted, fontSize = 12.sp)
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Notifications", color = Ink, fontWeight = FontWeight.SemiBold)
-                        Text(if (notificationsAllowed) "Allowed on this device" else "Currently blocked", color = if (notificationsAllowed) Color(0xFF23845B) else Color(0xFFB56A24), fontSize = 11.sp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Reliable alerts", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("Permissions needed for on-time reminders", color = Muted, fontSize = 11.sp)
                     }
-                    if (notificationsAllowed) TextButton(onClick = onOpenNotificationSettings) { Text("Settings") }
+                    val ready = notificationsAllowed && exactAlarmsAllowed
+                    Surface(color = (if (ready) Color(0xFF23845B) else Color(0xFFB56A24)).copy(alpha = 0.10f), shape = RoundedCornerShape(20.dp)) {
+                        Text(if (ready) "All ready" else "Action needed", color = if (ready) Color(0xFF23845B) else Color(0xFFB56A24), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                    }
+                }
+                Divider(color = Canvas)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Notifications", color = Ink, fontWeight = FontWeight.SemiBold)
+                        Text(if (notificationsAllowed) "Allowed on this device" else "Blocked — reminders may not appear", color = Muted, fontSize = 11.sp)
+                    }
+                    if (notificationsAllowed) TextButton(onClick = onOpenNotificationSettings) { Text("Manage") }
                     else Button(onClick = onRequestNotifications) { Text("Allow") }
                 }
                 Divider(color = Canvas)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Exact alarms", color = Ink, fontWeight = FontWeight.SemiBold)
-                        Text(if (exactAlarmsAllowed) "Exact scheduling available" else "Android may delay scheduled alerts", color = if (exactAlarmsAllowed) Color(0xFF23845B) else Color(0xFFB56A24), fontSize = 11.sp)
+                        Text(if (exactAlarmsAllowed) "Exact scheduling is available" else "Android may delay scheduled alerts", color = Muted, fontSize = 11.sp)
                     }
-                    if (exactAlarmsAllowed) Text("Ready", color = Color(0xFF23845B), fontWeight = FontWeight.SemiBold)
-                    else Button(onClick = onRequestExactAlarms) { Text("Enable") }
+                    if (exactAlarmsAllowed) {
+                        Surface(color = Color(0xFF23845B).copy(alpha = 0.10f), shape = RoundedCornerShape(20.dp)) {
+                            Text("Ready", color = Color(0xFF23845B), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                        }
+                    } else Button(onClick = onRequestExactAlarms) { Text("Enable") }
                 }
             }
         }
+
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Device reliability check", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text("Run these checks on your phone before relying on important alarms:", color = Muted, fontSize = 12.sp)
-                Text("1. Create a test alarm 2–3 minutes ahead and confirm it appears.", color = Ink, fontSize = 12.sp)
-                Text("2. Lock the screen and confirm the alert is delivered.", color = Ink, fontSize = 12.sp)
-                Text("3. Restart the phone and confirm a future test alarm is restored.", color = Ink, fontSize = 12.sp)
-                Text("4. Review battery/background restrictions if alerts are delayed. Menu names vary by device manufacturer.", color = Ink, fontSize = 12.sp)
+                Text("A quick test helps confirm alerts work with your phone's current settings.", color = Muted, fontSize = 12.sp)
+                listOf(
+                    "Create a test reminder 2–3 minutes ahead and confirm it appears.",
+                    "Lock your phone and check that the alert is delivered.",
+                    "Restart your phone and confirm a future reminder is restored.",
+                    "If alerts are delayed, review battery and background restrictions."
+                ).forEachIndexed { index, step ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                        Surface(color = Blue.copy(alpha = 0.10f), shape = RoundedCornerShape(8.dp)) {
+                            Text((index + 1).toString(), color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                        }
+                        Text(step, color = Ink, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    }
+                }
                 OutlinedButton(onClick = onOpenDeviceSettings, modifier = Modifier.fillMaxWidth()) { Text("Open app & battery settings") }
-                Text("These checks must be performed on the physical device; the app cannot verify reboot delivery from this screen.", color = Muted, fontSize = 11.sp)
+                Text("These checks need to be completed on your phone; this screen cannot verify reboot delivery automatically.", color = Muted, fontSize = 11.sp)
             }
         }
+
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("Local backup", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text("Export your schedules to a JSON file or restore them on this device.", color = Muted, fontSize = 13.sp)
-                Spacer(Modifier.height(12.dp))
-                Button(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text("Export backup") }
-                OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) { Text("Import backup") }
-                if (backupFeedback.isNotBlank()) Text(backupFeedback, color = if (backupFeedback.contains("successfully")) Color(0xFF23845B) else if (backupFeedback.startsWith("Restore cancelled") || backupFeedback.startsWith("Backup export failed")) Color(0xFFB4533C) else Muted, fontSize = 12.sp)
+                Text("Save your schedules as a JSON file and restore them whenever needed.", color = Muted, fontSize = 12.sp)
+                Button(onClick = onExport, modifier = Modifier.fillMaxWidth()) {
+                    Text("Export backup")
+                }
+                OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) {
+                    Text("Import backup")
+                }
+                if (backupFeedback.isNotBlank()) {
+                    Surface(color = Canvas, shape = RoundedCornerShape(10.dp)) {
+                        Text(backupFeedback, color = if (backupFeedback.contains("successfully")) Color(0xFF23845B) else if (backupFeedback.startsWith("Restore cancelled") || backupFeedback.startsWith("Backup export failed")) Color(0xFFB4533C) else Ink, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(10.dp))
+                    }
+                }
+                Text("Keep your backup file somewhere safe. It may contain personal schedule details.", color = Muted, fontSize = 11.sp)
             }
         }
-        Text("Your reminders are stored locally on this device. Notification delivery and exact alarms depend on Android permissions and device settings.", color = Muted, fontSize = 12.sp)
+        Text("Your schedules are stored locally on this device. Alert delivery also depends on Android permissions and device settings.", color = Muted, fontSize = 12.sp)
     }
 }
