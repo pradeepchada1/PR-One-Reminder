@@ -9,8 +9,24 @@ import androidx.compose.ui.graphics.Color
 import com.pronereminder.app.data.ReminderDatabase
 import com.pronereminder.app.ui.OneReminderApp
 import com.pronereminder.app.alarms.NotificationHelper
+import com.pronereminder.app.alarms.ReminderRecovery
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import android.util.Log
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                ReminderRecovery.restore(applicationContext)
+            } catch (error: Exception) {
+                Log.e("OneReminder", "Could not restore reminder schedules", error)
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         NotificationHelper.createChannel(this)
