@@ -77,10 +77,12 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val Blue = Color(0xFF287FE8)
-private val Ink = Color(0xFF18324B)
-private val Muted = Color(0xFF71869B)
-private val Canvas = Color(0xFFF3F8FE)
+private val Blue = Color(0xFF2563C9)
+private val Ink = Color(0xFF172B4D)
+private val Muted = Color(0xFF718096)
+private val Canvas = Color(0xFFF4F7FC)
+private val SoftBlue = Color(0xFFEAF1FF)
+private val BorderSoft = Color(0xFFE7EDF6)
 
 @Composable
 fun OneReminderApp(database: ReminderDatabase) {
@@ -299,58 +301,64 @@ fun OneReminderApp(database: ReminderDatabase) {
             }
         }
     }
+    MaterialTheme(colorScheme = lightColorScheme(
+        primary = Blue, onPrimary = Color.White, secondary = Color(0xFF4F83D8), onSecondary = Color.White,
+        background = Canvas, onBackground = Ink, surface = Color.White, onSurface = Ink,
+        surfaceVariant = SoftBlue, onSurfaceVariant = Muted, outline = BorderSoft
+    )) {
     Scaffold(containerColor = Canvas, bottomBar = {
-        NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
+        NavigationBar(containerColor = Color.White, tonalElevation = 10.dp) {
             listOf("Home", "Calendar", "Create", "My Plans", "Alarms").forEach { item ->
+                val selected = page == item
                 NavigationBarItem(
-                    selected = page == item,
-                    onClick = { if (item == "Create") showCreate = true else page = item },
+                    selected = selected,
+                    onClick = { if (item == "Create") { newEntryType = "Reminder"; showCreate = true } else page = item },
                     icon = {
-                        Icon(
+                        if (item == "Create") {
+                            Surface(color = Blue, shape = RoundedCornerShape(14.dp), shadowElevation = 3.dp) {
+                                Icon(Icons.Default.Add, contentDescription = "Create schedule", tint = Color.White, modifier = Modifier.padding(8.dp).size(22.dp))
+                            }
+                        } else Icon(
                             when (item) {
                                 "Home" -> Icons.Default.Home
                                 "Calendar" -> Icons.Default.CalendarMonth
-                                "Create" -> Icons.Default.Add
                                 "My Plans" -> Icons.Default.CheckCircle
                                 else -> Icons.Default.Notifications
-                            },
-                            contentDescription = item,
-                            tint = if (page == item) Blue else Muted
+                            }, contentDescription = item
                         )
                     },
-                    label = { Text(item, maxLines = 1, fontSize = 10.sp) },
-                    alwaysShowLabel = true
+                    label = { Text(if (item == "Create") "Add" else item, maxLines = 1, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                    alwaysShowLabel = true,
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Blue, selectedTextColor = Blue,
+                        unselectedIconColor = Muted, unselectedTextColor = Muted, indicatorColor = SoftBlue
+                    )
                 )
             }
         }
     }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp).then(if (page in setOf("Home", "My Plans", "Settings", "Calendar", "Alarms")) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
-            Spacer(Modifier.height(18.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(52.dp).background(Blue.copy(alpha = .10f), RoundedCornerShape(15.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = androidx.compose.ui.res.painterResource(id = com.pronereminder.app.R.drawable.ic_one_reminder),
-                        contentDescription = "One Reminder logo",
-                        modifier = Modifier.size(50.dp).clip(RoundedCornerShape(10.dp)),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Fit
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("One Reminder", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text("Never miss what matters.", color = Muted, fontSize = 12.sp)
-                }
-                IconButton(onClick = { page = "Search" }) {
-                    Icon(Icons.Default.Search, contentDescription = "Search schedules", tint = Blue, modifier = Modifier.size(25.dp))
-                }
-                IconButton(onClick = { page = "Settings" }) {
-                    Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Blue, modifier = Modifier.size(25.dp))
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp).then(if (page in setOf("Home", "My Plans", "Settings", "Calendar", "Alarms")) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+            Spacer(Modifier.height(12.dp))
+            Surface(modifier = Modifier.fillMaxWidth(), color = Color.White, shape = RoundedCornerShape(22.dp), tonalElevation = 1.dp, shadowElevation = 1.dp) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(46.dp).background(SoftBlue, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                        Image(
+                            painter = androidx.compose.ui.res.painterResource(id = com.pronereminder.app.R.drawable.ic_one_reminder),
+                            contentDescription = "One Reminder logo",
+                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text("One Reminder", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-.35).sp)
+                        Text("Make every moment count", color = Muted, fontSize = 11.sp)
+                    }
+                    IconButton(onClick = { page = "Search" }) { Icon(Icons.Default.Search, contentDescription = "Search schedules", tint = Blue, modifier = Modifier.size(23.dp)) }
+                    IconButton(onClick = { page = "Settings" }) { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Blue, modifier = Modifier.size(23.dp)) }
                 }
             }
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(18.dp))
             if (page == "Home") {
                 val today = reminders.filter { sameDay(it.scheduledAt) && it.status == "Pending" }.sortedBy { it.scheduledAt }
                 val todayCompleted = reminders.count { sameDay(it.scheduledAt) && it.status == "Completed" }
@@ -391,7 +399,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                Card(colors = CardDefaults.cardColors(containerColor = Blue), shape = RoundedCornerShape(26.dp)) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF205FC5)), shape = RoundedCornerShape(26.dp), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -445,11 +453,11 @@ fun OneReminderApp(database: ReminderDatabase) {
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(22.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(22.dp), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Quick Add", color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text("Quick Add", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
                                 Text("Type naturally or speak your reminder", color = Muted, fontSize = 11.sp)
                             }
                             Icon(Icons.Default.Mic, null, tint = Blue)
@@ -1720,11 +1728,14 @@ fun OneReminderApp(database: ReminderDatabase) {
             role = Role.Button
         }.clickable(role = Role.Button, onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(18.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(symbol, color = Blue, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(label, color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Column(Modifier.fillMaxWidth().padding(vertical = 15.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Surface(color = SoftBlue, shape = RoundedCornerShape(13.dp)) {
+                Text(symbol, color = Blue, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+            }
+            Text(label, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
@@ -1845,11 +1856,11 @@ fun OneReminderApp(database: ReminderDatabase) {
         ),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(20.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(5.dp).height(100.dp).background(statusColor))
-            Column(Modifier.weight(1f).padding(start = 13.dp, top = 13.dp, bottom = 13.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.weight(1f).padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(reminder.title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Surface(color = Blue.copy(alpha = .09f), shape = RoundedCornerShape(9.dp)) {
@@ -2499,5 +2510,5 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
             }
         }
         Text("Your schedules are stored locally on this device. Alert delivery also depends on Android permissions and device settings.", color = Muted, fontSize = 12.sp)
-    }
+    }    }
 }
