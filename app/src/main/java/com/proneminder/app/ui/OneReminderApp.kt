@@ -67,7 +67,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.pronereminder.app.alarms.ReminderScheduler
-import com.pronereminder.app.alarms.ReminderRecovery
 import com.pronereminder.app.data.Reminder
 import com.pronereminder.app.data.ReminderDatabase
 import com.pronereminder.app.util.QuickAddParser
@@ -107,7 +106,6 @@ fun OneReminderApp(database: ReminderDatabase) {
         fullScreenIntentAllowed = Build.VERSION.SDK_INT < 34 || context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
     }
     val reminders by database.reminderDao().observeAll().collectAsState(initial = emptyList())
-    LaunchedEffect(Unit) { ReminderRecovery.restore(context) }
     var page by remember { mutableStateOf("Home") }
     var showCreate by remember { mutableStateOf(false) }
     var newEntryType by remember { mutableStateOf("Reminder") }
