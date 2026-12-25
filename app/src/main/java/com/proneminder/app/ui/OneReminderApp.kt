@@ -1098,6 +1098,7 @@ fun OneReminderApp(database: ReminderDatabase) {
         }) { Text("Open permission settings") } },
         dismissButton = { TextButton(onClick = { showExactAlarmEducation = false }) { Text("Not now") } }
     )
+    }
 }
 
 
@@ -2510,5 +2511,5 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
             }
         }
         Text("Your schedules are stored locally on this device. Alert delivery also depends on Android permissions and device settings.", color = Muted, fontSize = 12.sp)
-    }    }
+    }
 }
