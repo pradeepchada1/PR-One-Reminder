@@ -2,6 +2,7 @@ package com.pronereminder.app.ui
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.NotificationManager
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.background
@@ -92,12 +93,18 @@ fun OneReminderApp(database: ReminderDatabase) {
     var exactAlarmsAllowed by remember {
         mutableStateOf(Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms())
     }
+    var fullScreenIntentAllowed by remember {
+        mutableStateOf(Build.VERSION.SDK_INT < 34 || context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent())
+    }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         notificationsAllowed = it || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     }
     val exactAlarmSettingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         exactAlarmsAllowed = Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
         notificationsAllowed = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    }
+    val fullScreenIntentSettingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        fullScreenIntentAllowed = Build.VERSION.SDK_INT < 34 || context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
     }
     val reminders by database.reminderDao().observeAll().collectAsState(initial = emptyList())
     LaunchedEffect(Unit) { ReminderRecovery.restore(context) }
@@ -352,7 +359,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                 val overdue = reminders.count { it.status == "Overdue" }
                 Text(greeting(), color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Text(SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date()), color = Muted, fontSize = 13.sp)
-                if (!notificationsAllowed || !exactAlarmsAllowed) {
+                if (!notificationsAllowed || !exactAlarmsAllowed || !fullScreenIntentAllowed) {
                     Spacer(Modifier.height(10.dp))
                     Card(
                         colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF7E8)),
@@ -367,9 +374,12 @@ fun OneReminderApp(database: ReminderDatabase) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text("Finish alert setup", color = Color(0xFF805016), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 Text(
-                                    if (!notificationsAllowed && !exactAlarmsAllowed) "Allow notifications and exact alarms for reliable reminders."
-                                    else if (!notificationsAllowed) "Allow notifications so your reminders can reach you."
-                                    else "Enable exact alarms so scheduled alerts are not delayed.",
+                                    when {
+                                        !notificationsAllowed && !exactAlarmsAllowed -> "Allow notifications and exact alarms for reliable reminders."
+                                        !notificationsAllowed -> "Allow notifications so your reminders can reach you."
+                                        !exactAlarmsAllowed -> "Enable exact alarms so scheduled alerts are not delayed."
+                                        else -> "Allow full-screen alarm access so alarms can open over the lock screen."
+                                    },
                                     color = Color(0xFF8D6A3C), fontSize = 10.sp
                                 )
                             }
@@ -761,6 +771,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                 SettingsPage(
                     notificationsAllowed = notificationsAllowed,
                     exactAlarmsAllowed = exactAlarmsAllowed,
+                    fullScreenIntentAllowed = fullScreenIntentAllowed,
                     onRequestNotifications = {
                         if (Build.VERSION.SDK_INT >= 33) showNotificationEducation = true
                         else notificationsAllowed = true
@@ -771,6 +782,15 @@ fun OneReminderApp(database: ReminderDatabase) {
                     onRequestExactAlarms = {
                         if (Build.VERSION.SDK_INT >= 31) showExactAlarmEducation = true
                         else exactAlarmsAllowed = true
+                    },
+                    onRequestFullScreenIntent = {
+                        if (Build.VERSION.SDK_INT >= 34) {
+                            try {
+                                fullScreenIntentSettingsLauncher.launch(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + context.packageName)))
+                            } catch (_: Exception) {
+                                Toast.makeText(context, "Could not open full-screen alarm settings. Please check One Reminder in Android app settings.", Toast.LENGTH_LONG).show()
+                            }
+                        } else fullScreenIntentAllowed = true
                     },
                     onExport = { exportLauncher.launch("one-reminder-backup.json") },
                     onImport = { importLauncher.launch(arrayOf("application/json")) },
@@ -2373,7 +2393,7 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
     }
 }
 
-@Composable private fun SettingsPage(notificationsAllowed: Boolean, exactAlarmsAllowed: Boolean, onRequestNotifications: () -> Unit, onOpenNotificationSettings: () -> Unit, onRequestExactAlarms: () -> Unit, onExport: () -> Unit, onImport: () -> Unit, onOpenDeviceSettings: () -> Unit, backupFeedback: String, onOpenPrivacyPolicy: () -> Unit) {
+@Composable private fun SettingsPage(notificationsAllowed: Boolean, exactAlarmsAllowed: Boolean, fullScreenIntentAllowed: Boolean, onRequestNotifications: () -> Unit, onOpenNotificationSettings: () -> Unit, onRequestExactAlarms: () -> Unit, onRequestFullScreenIntent: () -> Unit, onExport: () -> Unit, onImport: () -> Unit, onOpenDeviceSettings: () -> Unit, backupFeedback: String, onOpenPrivacyPolicy: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Settings", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
         Text("Keep your reminders reliable and your schedules backed up.", color = Muted, fontSize = 13.sp)
@@ -2385,7 +2405,7 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
                         Text("Reliable alerts", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                         Text("Permissions needed for on-time reminders", color = Muted, fontSize = 11.sp)
                     }
-                    val ready = notificationsAllowed && exactAlarmsAllowed
+                    val ready = notificationsAllowed && exactAlarmsAllowed && fullScreenIntentAllowed
                     Surface(color = (if (ready) Color(0xFF23845B) else Color(0xFFB56A24)).copy(alpha = 0.10f), shape = RoundedCornerShape(20.dp)) {
                         Text(if (ready) "All ready" else "Action needed", color = if (ready) Color(0xFF23845B) else Color(0xFFB56A24), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                     }
@@ -2410,6 +2430,20 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
                             Text("Ready", color = Color(0xFF23845B), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
                         }
                     } else Button(onClick = onRequestExactAlarms) { Text("Enable") }
+                }
+                if (Build.VERSION.SDK_INT >= 34) {
+                    Divider(color = Canvas)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Full-screen alarms", color = Ink, fontWeight = FontWeight.SemiBold)
+                            Text(if (fullScreenIntentAllowed) "Lock-screen alarm presentation is allowed" else "Alarms will remain notifications until access is enabled", color = Muted, fontSize = 11.sp)
+                        }
+                        if (fullScreenIntentAllowed) {
+                            Surface(color = Color(0xFF23845B).copy(alpha = 0.10f), shape = RoundedCornerShape(20.dp)) {
+                                Text("Ready", color = Color(0xFF23845B), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                            }
+                        } else Button(onClick = onRequestFullScreenIntent) { Text("Enable") }
+                    }
                 }
             }
         }
