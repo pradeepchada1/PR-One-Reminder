@@ -164,6 +164,38 @@ object QuickAddParser {
             }
         }
 
+        // Recurring schedules must begin at a future occurrence that matches
+        // their rule. Setting a clock time can otherwise move today's default
+        // date into the past, or leave a weekday rule starting on a weekend.
+        if (repeatRule != "Never") {
+            val now = System.currentTimeMillis()
+            when (repeatRule) {
+                "Daily" -> {
+                    if (cal.timeInMillis <= now) cal.add(Calendar.DAY_OF_YEAR, 1)
+                }
+                "Weekdays" -> {
+                    while (cal.timeInMillis <= now ||
+                        cal.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY ||
+                        cal.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY) {
+                        cal.add(Calendar.DAY_OF_YEAR, 1)
+                    }
+                }
+                "Weekly" -> {
+                    if (cal.timeInMillis <= now) cal.add(Calendar.WEEK_OF_YEAR, 1)
+                }
+                "Selected weekdays" -> {
+                    val selected = repeatWeekdays.split(",").mapNotNull { it.toIntOrNull() }.toSet()
+                    var attempts = 0
+                    while (attempts < 14 &&
+                        (cal.timeInMillis <= now || cal.get(Calendar.DAY_OF_WEEK) !in selected)) {
+                        cal.add(Calendar.DAY_OF_YEAR, 1)
+                        attempts++
+                    }
+                    if (selected.isEmpty() || cal.timeInMillis <= now || cal.get(Calendar.DAY_OF_WEEK) !in selected) return null
+                }
+            }
+        }
+
         title = title
             .replace(Regex("\\b(?:remind me to|remind me|please)\\b", RegexOption.IGNORE_CASE), "")
             .replace(Regex("\\s+"), " ")
