@@ -153,6 +153,7 @@ class ReminderReceiver : BroadcastReceiver() {
             destination,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val canPresentFullScreen = isAlarm && NotificationHelper.canUseFullScreenIntent(context)
         val builder = NotificationCompat.Builder(context, NotificationHelper.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
@@ -161,7 +162,7 @@ class ReminderReceiver : BroadcastReceiver() {
             .setCategory(if (isAlarm) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(!isAlarm)
             .setContentIntent(open)
-            .setFullScreenIntent(if (isAlarm) open else null, isAlarm)
+            .setFullScreenIntent(if (canPresentFullScreen) open else null, canPresentFullScreen)
 
         if (isAlarm) {
             builder.addAction(R.drawable.ic_notification, "Snooze 10 min",
@@ -173,9 +174,6 @@ class ReminderReceiver : BroadcastReceiver() {
                 actionPendingIntent(context, id, reminder.scheduledAt, ACTION_COMPLETE, 3))
         }
         try { NotificationManagerCompat.from(context).notify(id.toInt(), builder.build()) } catch (_: SecurityException) { }
-        if (isAlarm) {
-            try { context.startActivity(destination.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (_: Exception) { }
-        }
     }
 
     private fun actionPendingIntent(context: Context, id: Long, scheduledAt: Long, action: String, offset: Int): PendingIntent {
