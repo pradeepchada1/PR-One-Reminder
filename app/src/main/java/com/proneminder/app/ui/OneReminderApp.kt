@@ -31,12 +31,14 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
@@ -114,6 +116,36 @@ fun OneReminderApp(database: ReminderDatabase) {
     var showExactAlarmEducation by remember { mutableStateOf(false) }
     var showSpeechSetup by remember { mutableStateOf(false) }
     var isListening by remember { mutableStateOf(false) }
+    var lastBackPressedAt by remember { mutableLongStateOf(0L) }
+
+    BackHandler {
+        when {
+            showCreate -> showCreate = false
+            editingReminder != null -> editingReminder = null
+            quickPreview != null -> quickPreview = null
+            tripPlannerReminder != null -> tripPlannerReminder = null
+            showPlanHistory -> showPlanHistory = false
+            showPlanTrips -> showPlanTrips = false
+            showNotificationEducation -> showNotificationEducation = false
+            showExactAlarmEducation -> showExactAlarmEducation = false
+            showSpeechSetup -> showSpeechSetup = false
+            page != "Home" -> {
+                page = "Home"
+                quickText = ""
+                searchText = ""
+            }
+            else -> {
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastBackPressedAt <= 2000L) {
+                    lastBackPressedAt = 0L
+                    (context as? android.app.Activity)?.finish()
+                } else {
+                    lastBackPressedAt = now
+                    Toast.makeText(context, "Press back again to exit One Reminder", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
     var voicePartialText by remember { mutableStateOf("") }
     val speechRecognizer = remember(context) {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) null
