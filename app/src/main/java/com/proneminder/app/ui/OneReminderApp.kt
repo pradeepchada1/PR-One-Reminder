@@ -152,6 +152,7 @@ fun OneReminderApp(database: ReminderDatabase) {
         }
     }
     var voicePartialText by remember { mutableStateOf("") }
+    var voiceStatus by remember { mutableStateOf("Ready") }
     val speechRecognizer = remember(context) {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) null
         else if (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
@@ -159,13 +160,14 @@ fun OneReminderApp(database: ReminderDatabase) {
     }
     DisposableEffect(speechRecognizer) {
         speechRecognizer?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { isListening = true }
-            override fun onBeginningOfSpeech() { isListening = true }
+            override fun onReadyForSpeech(params: Bundle?) { isListening = true; voiceStatus = "Listening" }
+            override fun onBeginningOfSpeech() { isListening = true; voiceStatus = "Listening" }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { isListening = false }
+            override fun onEndOfSpeech() { isListening = false; voiceStatus = "Processing" }
             override fun onError(error: Int) {
                 isListening = false
+                voiceStatus = "Ready"
                 voicePartialText = ""
                 val message = when (error) {
                     SpeechRecognizer.ERROR_AUDIO -> "Microphone audio could not be captured. Check microphone access."
@@ -178,6 +180,7 @@ fun OneReminderApp(database: ReminderDatabase) {
             }
             override fun onResults(results: Bundle?) {
                 isListening = false
+                voiceStatus = "Ready"
                 val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 if (!spoken.isNullOrBlank()) { quickText = spoken; voicePartialText = "" }
                 else { voicePartialText = ""; Toast.makeText(context, "No speech was recognized. Please try again.", Toast.LENGTH_SHORT).show() }
@@ -187,7 +190,7 @@ fun OneReminderApp(database: ReminderDatabase) {
             }
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
-        onDispose { isListening = false; voicePartialText = ""; speechRecognizer?.destroy() }
+        onDispose { isListening = false; voiceStatus = "Ready"; voicePartialText = ""; speechRecognizer?.destroy() }
     }
     val microphonePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -197,8 +200,8 @@ fun OneReminderApp(database: ReminderDatabase) {
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             }
-            try { speechRecognizer?.startListening(intent); isListening = speechRecognizer != null }
-            catch (_: Exception) { isListening = false; Toast.makeText(context, "Voice input could not start. Check your speech service and microphone access.", Toast.LENGTH_LONG).show() }
+            try { speechRecognizer?.startListening(intent); isListening = speechRecognizer != null; voiceStatus = if (speechRecognizer != null) "Listening" else "Ready" }
+            catch (_: Exception) { isListening = false; voiceStatus = "Ready"; Toast.makeText(context, "Voice input could not start. Check your speech service and microphone access.", Toast.LENGTH_LONG).show() }
         } else Toast.makeText(context, "Microphone permission is needed for voice input.", Toast.LENGTH_LONG).show()
     }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -486,7 +489,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                         if (isListening || voicePartialText.isNotBlank()) {
                             Surface(color = Blue.copy(alpha = .06f), shape = RoundedCornerShape(11.dp)) {
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(if (isListening) "Listening" else "Heard", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text(voiceStatus, color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     Spacer(Modifier.width(8.dp))
                                     Text(voicePartialText.ifBlank { "Speak now… tap Stop when finished" }, color = Ink, fontSize = 12.sp, maxLines = 2)
                                 }
@@ -498,6 +501,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                                     if (isListening) {
                                         speechRecognizer?.cancel()
                                         isListening = false
+                                        voiceStatus = "Ready"
                                         voicePartialText = ""
                                     } else if (!SpeechRecognizer.isRecognitionAvailable(context) || speechRecognizer == null) {
                                         showSpeechSetup = true
