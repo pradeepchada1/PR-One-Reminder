@@ -1,4 +1,4 @@
-package com.proneminder.app.alarms
+package com.pronereminder.app.alarms
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
