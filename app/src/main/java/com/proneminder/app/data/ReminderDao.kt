@@ -21,7 +21,7 @@ interface ReminderDao {
     suspend fun update(reminder: Reminder)
 
     // Atomic compare-and-set: allow another snooze only after the previous snooze time has elapsed.
-    @Query("UPDATE reminders SET snoozedUntil = :snoozedUntil, status = 'Pending' WHERE id = :id AND scheduledAt = :expectedAt AND (snoozedUntil IS NULL OR snoozedUntil <= :now) AND status IN ('Pending', 'Overdue', 'Paused')")
+    @Query("UPDATE reminders SET snoozedUntil = :snoozedUntil, status = 'Pending' WHERE id = :id AND scheduledAt = :expectedAt AND (snoozedUntil IS NULL OR snoozedUntil <= :now) AND status IN ('Pending', 'Overdue')")
     suspend fun snoozeIfNotAlreadySnoozed(id: Long, expectedAt: Long, now: Long, snoozedUntil: Long): Int
 
     // Clear an expired snooze only if this exact occurrence is still pending.
@@ -31,10 +31,10 @@ interface ReminderDao {
 
     // Atomic occurrence transitions prevent concurrent notification/full-screen actions
     // from advancing the same repeating reminder more than once.
-    @Query("UPDATE reminders SET scheduledAt = :nextAt, recurrenceAnchorAt = COALESCE(recurrenceAnchorAt, scheduledAt), completedOccurrences = completedOccurrences + 1, snoozedUntil = NULL, status = 'Pending' WHERE id = :id AND scheduledAt = :expectedAt AND status IN ('Pending', 'Overdue', 'Paused')")
+    @Query("UPDATE reminders SET scheduledAt = :nextAt, recurrenceAnchorAt = COALESCE(recurrenceAnchorAt, scheduledAt), completedOccurrences = completedOccurrences + 1, snoozedUntil = NULL, status = 'Pending' WHERE id = :id AND scheduledAt = :expectedAt AND status IN ('Pending', 'Overdue')")
     suspend fun advanceOccurrenceIfCurrent(id: Long, expectedAt: Long, nextAt: Long): Int
 
-    @Query("UPDATE reminders SET status = 'Completed', completedOccurrences = completedOccurrences + CASE WHEN repeatRule != 'Never' THEN 1 ELSE 0 END, snoozedUntil = NULL WHERE id = :id AND scheduledAt = :expectedAt AND status IN ('Pending', 'Overdue', 'Paused')")
+    @Query("UPDATE reminders SET status = 'Completed', completedOccurrences = completedOccurrences + CASE WHEN repeatRule != 'Never' THEN 1 ELSE 0 END, snoozedUntil = NULL WHERE id = :id AND scheduledAt = :expectedAt AND status IN ('Pending', 'Overdue')")
     suspend fun completeOccurrenceIfCurrent(id: Long, expectedAt: Long): Int
 
     // Recovery is a compare-and-set too: a concurrent user action must not be overwritten.
@@ -47,8 +47,13 @@ interface ReminderDao {
     @Query("UPDATE reminders SET scheduledAt = :overdueAt, recurrenceAnchorAt = COALESCE(recurrenceAnchorAt, scheduledAt), completedOccurrences = completedOccurrences + :missedOccurrences, status = 'Overdue', snoozedUntil = NULL WHERE id = :id AND scheduledAt = :expectedAt AND status = 'Pending'")
     suspend fun keepRecoveryOverdueIfCurrent(id: Long, expectedAt: Long, overdueAt: Long, missedOccurrences: Int): Int
 
-    @Query("UPDATE reminders SET status = :status, snoozedUntil = NULL WHERE id = :id")
-    suspend fun setStatus(id: Long, status: String)
+    // Pause/resume are compare-and-set transitions tied to the occurrence the UI displayed.
+    // A queued notification action or concurrent edit cannot silently overwrite a newer state.
+    @Query("UPDATE reminders SET status = 'Paused' WHERE id = :id AND scheduledAt = :expectedAt AND status IN ('Pending', 'Overdue')")
+    suspend fun pauseIfCurrent(id: Long, expectedAt: Long): Int
+
+    @Query("UPDATE reminders SET status = 'Pending', snoozedUntil = CASE WHEN snoozedUntil IS NOT NULL AND snoozedUntil > :now THEN snoozedUntil ELSE NULL END WHERE id = :id AND scheduledAt = :expectedAt AND status = 'Paused'")
+    suspend fun resumeIfCurrent(id: Long, expectedAt: Long, now: Long): Int
 
     // Recovery must not overwrite a completion or snooze made after its initial read.
     @Query("UPDATE reminders SET status = 'Overdue', snoozedUntil = NULL WHERE id = :id AND scheduledAt = :expectedAt AND status = 'Pending' AND repeatRule = 'Never'")
