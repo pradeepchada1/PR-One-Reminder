@@ -2183,7 +2183,7 @@ private fun greeting() = when(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) 
 
 private suspend fun toggleReminderPause(
     context: android.content.Context,
-    dao: com.proneminder.app.data.ReminderDao,
+    dao: com.pronereminder.app.data.ReminderDao,
     reminder: Reminder
 ) {
     val now = System.currentTimeMillis()
