@@ -23,17 +23,21 @@ import kotlinx.coroutines.launch
  * opening multiple full-screen alarm activities. A later recurrence may claim
  * the same reminder ID with its new scheduledAt value.
  */
-private object AlarmDeliveryGuard {
-    private val delivered = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+internal object AlarmDeliveryGuard {
+    // One reminder occurrence may alert more than once because of snoozing.
+    // Include the snooze deadline in the delivery key so a later snooze is not
+    // mistaken for a duplicate of the original alert.
+    private val delivered = java.util.concurrent.ConcurrentHashMap<Long, Pair<Long, Long?>>()
 
-    fun claim(reminderId: Long, scheduledAt: Long): Boolean {
+    fun claim(reminderId: Long, scheduledAt: Long, snoozedUntil: Long?): Boolean {
+        val deliveryKey = scheduledAt to snoozedUntil
         var claimed = false
         delivered.compute(reminderId) { _, previous ->
-            if (previous == scheduledAt) {
+            if (previous == deliveryKey) {
                 previous
             } else {
                 claimed = true
-                scheduledAt
+                deliveryKey
             }
         }
         return claimed
@@ -123,7 +127,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 // even if Android delivers an older queued alarm.
                 // Multiple broadcasts for one occurrence can race through the Room read.
                 // Claim immediately before presentation so only one launches its alert UI.
-                if (!AlarmDeliveryGuard.claim(id, expectedAt)) return@launch
+                if (!AlarmDeliveryGuard.claim(id, expectedAt, reminder.snoozedUntil?.takeIf { it > 0L })) return@launch
                 showReminderAlert(context, reminder)
             } finally {
                 pending.finish()
