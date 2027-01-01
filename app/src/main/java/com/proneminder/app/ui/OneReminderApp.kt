@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.pronereminder.app.alarms.ReminderScheduler
+import com.pronereminder.app.alarms.ReminderRecovery
 import com.pronereminder.app.data.Reminder
 import com.pronereminder.app.data.ReminderDatabase
 import com.pronereminder.app.util.QuickAddParser
