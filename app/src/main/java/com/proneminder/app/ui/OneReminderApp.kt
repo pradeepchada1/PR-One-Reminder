@@ -120,6 +120,7 @@ fun OneReminderApp(database: ReminderDatabase) {
     var showPlanTrips by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
     var backupFeedback by remember { mutableStateOf("") }
+    var pendingRestoreItems by remember { mutableStateOf<List<Reminder>?>(null) }
     var showNotificationEducation by remember { mutableStateOf(false) }
     var showExactAlarmEducation by remember { mutableStateOf(false) }
     var showSpeechSetup by remember { mutableStateOf(false) }
@@ -293,10 +294,12 @@ fun OneReminderApp(database: ReminderDatabase) {
                         alarmVolume = volume.toFloat(), snoozedUntil = snoozedUntil,
                         recurrenceAnchorAt = item.optLong("recurrenceAnchorAt", scheduledAt).takeIf { it > 0L } ?: scheduledAt)
                 }
-                val ids = database.reminderDao().insertAll(restoredItems)
-                restoredItems.forEachIndexed { index, item -> if (item.status == "Pending") ReminderScheduler.schedule(context, item.copy(id = ids[index])) }
-                backupFeedback = if (restoredItems.isEmpty()) "The backup is valid but contains no schedules. Existing schedules were left unchanged."
-                    else "Backup restored successfully. Added " + restoredItems.size + " schedules; existing schedules were kept."
+                if (restoredItems.isEmpty()) {
+                    backupFeedback = "The backup is valid but contains no schedules. Existing schedules were left unchanged."
+                } else {
+                    pendingRestoreItems = restoredItems
+                    backupFeedback = "Backup validated. Review the restore summary before continuing."
+                }
             } catch (error: Exception) {
                 backupFeedback = "Restore cancelled. " + (error.localizedMessage ?: "The backup file could not be read.") + " Your existing schedules were not changed."
             }
@@ -1073,6 +1076,50 @@ fun OneReminderApp(database: ReminderDatabase) {
         }) { Text("Open permission settings") } },
         dismissButton = { TextButton(onClick = { showExactAlarmEducation = false }) { Text("Not now") } }
     )
+    pendingRestoreItems?.let { restoreItems ->
+        AlertDialog(
+            onDismissRequest = { pendingRestoreItems = null },
+            title = { Text("Review backup restore", color = Ink, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("The backup contains ${restoreItems.size} schedules.", color = Ink, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        restoreItems.count { it.entryType == "Reminder" }.toString() + " reminders · " +
+                            restoreItems.count { it.entryType == "Task" }.toString() + " tasks · " +
+                            restoreItems.count { it.entryType == "Trip" }.toString() + " trips",
+                        color = Muted
+                    )
+                    Text(
+                        restoreItems.count { it.status == "Pending" }.toString() + " pending · " +
+                            restoreItems.count { it.status == "Paused" }.toString() + " paused · " +
+                            restoreItems.count { it.status == "Completed" }.toString() + " completed",
+                        color = Muted
+                    )
+                    Text("Your current schedules will be kept. Restoring the same backup more than once can create duplicates.", color = Muted)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val itemsToRestore = restoreItems
+                    pendingRestoreItems = null
+                    scope.launch {
+                        try {
+                            val ids = database.reminderDao().insertAll(itemsToRestore)
+                            itemsToRestore.forEachIndexed { index, item ->
+                                if (item.status == "Pending") ReminderScheduler.schedule(context, item.copy(id = ids[index]))
+                            }
+                            backupFeedback = "Backup restored successfully. Added " + itemsToRestore.size + " schedules; existing schedules were kept."
+                        } catch (error: Exception) {
+                            backupFeedback = "Restore failed. " + (error.localizedMessage ?: "Your existing schedules were kept.")
+                        }
+                    }
+                }) { Text("Restore ${restoreItems.size} schedules") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestoreItems = null }) { Text("Cancel") }
+            }
+        )
+    }
     }
 }
 
@@ -2510,7 +2557,7 @@ private fun legacyNextRepeatTime(reminder: Reminder): Long {
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("Local backup", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text("Save your schedules as a JSON file and restore them whenever needed.", color = Muted, fontSize = 12.sp)
+                Text("Export a local JSON backup. When importing, review the schedule summary before restoring.", color = Muted, fontSize = 12.sp)
                 Button(onClick = onExport, modifier = Modifier.fillMaxWidth()) {
                     Text("Export backup")
                 }
