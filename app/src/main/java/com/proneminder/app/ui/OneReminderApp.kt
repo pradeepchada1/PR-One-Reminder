@@ -1453,6 +1453,9 @@ fun OneReminderApp(database: ReminderDatabase) {
     var title by remember(reminder.id) { mutableStateOf(reminder.title) }
     var scheduledAt by remember(reminder.id) { mutableLongStateOf(reminder.scheduledAt) }
     var notes by remember(reminder.id) { mutableStateOf(reminder.notes) }
+    var category by remember(reminder.id) { mutableStateOf(reminder.category) }
+    var categoryExpanded by remember(reminder.id) { mutableStateOf(false) }
+    var isAlarm by remember(reminder.id) { mutableStateOf(reminder.isAlarm) }
     var repeatRule by remember(reminder.id) { mutableStateOf(reminder.repeatRule) }
     var repeatIntervalText by remember(reminder.id) { mutableStateOf(reminder.repeatInterval.coerceAtLeast(1).toString()) }
     var repeatWeekdays by remember(reminder.id) {
@@ -1477,7 +1480,7 @@ fun OneReminderApp(database: ReminderDatabase) {
         onDismissRequest = onDismiss,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(if (reminder.isAlarm) "Edit alarm" else "Edit schedule", color = Ink, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                Text(if (isAlarm) "Edit alarm" else "Edit schedule", color = Ink, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                 Text("Update the details, timing and alerts.", color = Muted, fontSize = 12.sp)
             }
         },
@@ -1497,6 +1500,17 @@ fun OneReminderApp(database: ReminderDatabase) {
                         TimePickerDialog(context, { _, h, min -> c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, min); scheduledAt = c.timeInMillis }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), false).show()
                     }, modifier = Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(13.dp)) {
                         Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(scheduledAt)), fontSize = 12.sp)
+                    }
+                }
+                Text("CATEGORY", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Box {
+                    OutlinedButton(onClick = { categoryExpanded = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                        Text(category, modifier = Modifier.fillMaxWidth())
+                    }
+                    DropdownMenu(expanded = categoryExpanded, onDismissRequest = { categoryExpanded = false }) {
+                        listOf("Personal", "Work", "Family", "Health", "Finance", "Travel").forEach { option ->
+                            DropdownMenuItem(text = { Text(option) }, onClick = { category = option; categoryExpanded = false })
+                        }
                     }
                 }
                 HorizontalDivider(color = Canvas)
@@ -1602,7 +1616,20 @@ fun OneReminderApp(database: ReminderDatabase) {
                         }
                     }
                 }
-                if (reminder.isAlarm) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF6FAFF)),
+                    shape = RoundedCornerShape(15.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Ringing alarm", color = Ink, fontWeight = FontWeight.SemiBold)
+                            Text("Use a ringing alarm instead of a quiet reminder.", color = Muted, fontSize = 10.sp)
+                        }
+                        Checkbox(checked = isAlarm, onCheckedChange = { isAlarm = it })
+                    }
+                }
+                if (isAlarm) {
                     HorizontalDivider(color = Canvas)
                     Text("Alarm controls", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     OutlinedButton(onClick = { soundPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = if (alarmSoundUri.isBlank()) "Choose custom alarm sound" else "Change custom alarm sound" }) {
@@ -1642,7 +1669,9 @@ fun OneReminderApp(database: ReminderDatabase) {
                     leadMinutes = leadMinutes,
                     snoozedUntil = null,
                     notes = notes,
-                    status = "Pending",
+                    status = if (reminder.status == "Paused") "Paused" else "Pending",
+                    category = category,
+                    isAlarm = isAlarm,
                     repeatRule = repeatRule,
                     repeatInterval = repeatIntervalText.toIntOrNull()?.coerceIn(1, 365) ?: 1,
                     repeatWeekdays = if (repeatRule == "Selected weekdays") repeatWeekdays.sorted().joinToString(",") else "",
@@ -1650,9 +1679,9 @@ fun OneReminderApp(database: ReminderDatabase) {
                     repeatCount = if (repeatRule != "Never") repeatCountText.toIntOrNull()?.coerceIn(1, 9999) else null,
                     completedOccurrences = if (repeatRule != reminder.repeatRule || scheduledAt != reminder.scheduledAt) 0 else reminder.completedOccurrences,
                     recurrenceAnchorAt = if (repeatRule != reminder.repeatRule || scheduledAt != reminder.scheduledAt) scheduledAt else reminder.recurrenceAnchorAt,
-                    alarmSoundUri = if (reminder.isAlarm) alarmSoundUri else reminder.alarmSoundUri,
-                    alarmVibration = if (reminder.isAlarm) alarmVibration else reminder.alarmVibration,
-                    alarmVolume = if (reminder.isAlarm) alarmVolume else reminder.alarmVolume
+                    alarmSoundUri = alarmSoundUri,
+                    alarmVibration = alarmVibration,
+                    alarmVolume = alarmVolume
                 ))
             }) { Text("Save changes") }
         },
