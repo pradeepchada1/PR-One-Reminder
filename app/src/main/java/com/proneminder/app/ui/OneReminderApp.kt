@@ -759,20 +759,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                             onEdit = { editingReminder = item },
                             onPauseToggle = {
                                 scope.launch {
-                                    if (item.status == "Paused") {
-                                        val now = System.currentTimeMillis()
-                                        val activeSnooze = item.snoozedUntil?.takeIf { it > now && it > 0L }
-                                        val resumeAt = activeSnooze ?: item.scheduledAt
-                                        val resumed = item.copy(
-                                            status = if (resumeAt <= now) "Overdue" else "Pending",
-                                            snoozedUntil = activeSnooze
-                                        )
-                                        database.reminderDao().update(resumed)
-                                        if (resumed.status == "Pending") ReminderScheduler.schedule(context, resumed)
-                                    } else {
-                                        ReminderScheduler.cancel(context, item.id)
-                                        database.reminderDao().setStatus(item.id, "Paused")
-                                    }
+                                    toggleReminderPause(context, database.reminderDao(), item)
                                 }
                             })
                     }
@@ -939,20 +926,7 @@ fun OneReminderApp(database: ReminderDatabase) {
                             onEdit = { editingReminder = item },
                             onPauseToggle = {
                                 scope.launch {
-                                    if (item.status == "Paused") {
-                                        val now = System.currentTimeMillis()
-                                        val activeSnooze = item.snoozedUntil?.takeIf { it > now && it > 0L }
-                                        val resumeAt = activeSnooze ?: item.scheduledAt
-                                        val resumed = item.copy(
-                                            status = if (resumeAt <= now) "Overdue" else "Pending",
-                                            snoozedUntil = activeSnooze
-                                        )
-                                        database.reminderDao().update(resumed)
-                                        if (resumed.status == "Pending") ReminderScheduler.schedule(context, resumed)
-                                    } else {
-                                        ReminderScheduler.cancel(context, item.id)
-                                        database.reminderDao().setStatus(item.id, "Paused")
-                                    }
+                                    toggleReminderPause(context, database.reminderDao(), item)
                                 }
                             })
                     }
@@ -2205,6 +2179,25 @@ private fun sameDay(millis: Long): Boolean {
     return a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
 }
 private fun greeting() = when(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" }
+
+private suspend fun toggleReminderPause(
+    context: android.content.Context,
+    dao: com.proneminder.app.data.ReminderDao,
+    reminder: Reminder
+) {
+    val now = System.currentTimeMillis()
+    if (reminder.status == "Paused") {
+        val resumed = dao.resumeIfCurrent(reminder.id, reminder.scheduledAt, now)
+        if (resumed == 1) {
+            // Recovery handles overdue one-time items and catches repeating schedules up
+            // before restoring future alarms. This also preserves an unexpired snooze.
+            ReminderRecovery.restore(context)
+        }
+    } else {
+        val paused = dao.pauseIfCurrent(reminder.id, reminder.scheduledAt)
+        if (paused == 1) ReminderScheduler.cancel(context, reminder.id)
+    }
+}
 
 private fun nextRepeatTime(reminder: Reminder): Long? = RecurrenceEngine.next(reminder)
 private suspend fun completeReminderOccurrence(context: android.content.Context, database: ReminderDatabase, reminder: Reminder) {
